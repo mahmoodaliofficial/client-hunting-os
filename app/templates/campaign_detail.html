@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+{% block title %}{{ campaign.name }} — Client-Hunting OS{% endblock %}
+
+{% block content %}
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 mb-6">
+  <div>
+    <div class="flex items-center gap-3">
+      <a href="{{ url_for('campaigns.index') }}" class="text-xs text-slate-500 hover:text-slate-900">&larr; Campaigns</a>
+      <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase {{ 'bg-emerald-50 text-emerald-700 border border-emerald-200' if campaign.status == 'active' else 'bg-amber-50 text-amber-700 border border-amber-200' if campaign.status == 'paused' else 'bg-slate-100 text-slate-700' }}">
+        {{ campaign.status }}
+      </span>
+      {% if campaign.use_lead_timezone %}
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Per-Lead Local TZ</span>
+      {% endif %}
+      {% if campaign.winning_ab_variant %}
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">A/B Winner: {{ campaign.winning_ab_variant }} (80/20)</span>
+      {% endif %}
+    </div>
+    <h1 class="text-2xl font-bold text-slate-900 mt-1">{{ campaign.name }}</h1>
+    {% if campaign.ab_winning_angle %}
+      <p class="text-xs text-indigo-700 mt-1">Winning A/B Pattern: {{ campaign.ab_winning_angle }}</p>
+    {% endif %}
+    {% if campaign.pause_reason %}
+      <p class="text-xs text-amber-700 mt-1">{{ campaign.pause_reason }}</p>
+    {% endif %}
+  </div>
+
+  <div class="flex flex-wrap gap-2">
+    {% if campaign.status != 'active' %}
+      <form method="POST" action="{{ url_for('campaigns.campaign_action', campaign_id=campaign.id, action='start') }}">
+        <button class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+          {{ 'Resume Campaign' if campaign.status == 'paused' else 'Start Campaign' }}
+        </button>
+      </form>
+    {% else %}
+      <form method="POST" action="{{ url_for('campaigns.campaign_action', campaign_id=campaign.id, action='pause') }}">
+        <button class="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">Pause</button>
+      </form>
+    {% endif %}
+    <form method="POST" action="{{ url_for('campaigns.generate_drafts', campaign_id=campaign.id) }}">
+      <button class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Generate AI Drafts</button>
+    </form>
+    <form method="POST" action="{{ url_for('campaigns.approve_all', campaign_id=campaign.id) }}">
+      <button class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-semibold">Approve All Pending</button>
+    </form>
+    <form method="POST" action="{{ url_for('campaigns.campaign_action', campaign_id=campaign.id, action='reset_failed') }}">
+      <button class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold">Reset Failed ({{ metrics.failed }})</button>
+    </form>
+    <form method="POST" action="{{ url_for('campaigns.campaign_action', campaign_id=campaign.id, action='send_tick_now') }}">
+      <button class="px-4 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-semibold">Send Tick Now</button>
+    </form>
+  </div>
+</div>
+
+<!-- Metrics & A/B Comparison -->
+<div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 mb-6 text-xs">
+  <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-3.5"><div class="text-slate-500">Enrolled</div><div class="text-xl font-bold text-slate-900">{{ metrics.enrolled }}</div></div>
+  <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-3.5"><div class="text-slate-500">Pending Review</div><div class="text-xl font-bold text-amber-700">{{ metrics.pending_review }}</div></div>
+  <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-3.5"><div class="text-slate-500">Queued</div><div class="text-xl font-bold text-indigo-700">{{ metrics.queued }}</div></div>
+  <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-3.5"><div class="text-slate-500">Sent / Bounced</div><div class="text-xl font-bold text-emerald-700">{{ metrics.sent }} <span class="text-rose-600 text-sm">/ {{ metrics.bounced }}</span></div></div>
+  <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-3.5"><div class="text-slate-500">A/B Subject A</div><div class="text-sm font-bold text-slate-900 mt-1">{{ metrics.a_sent }} sent • {{ metrics.a_replies }} replies</div></div>
+  <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-3.5"><div class="text-slate-500">A/B Subject B</div><div class="text-sm font-bold text-slate-900 mt-1">{{ metrics.b_sent }} sent • {{ metrics.b_replies }} replies</div></div>
+</div>
+
+<!-- Draft Review Queue -->
+<div class="bg-white border border-slate-200 shadow-sm rounded-xl p-5 mb-6">
+  <div class="flex items-center justify-between mb-4">
+    <div>
+      <h2 class="text-base font-semibold text-slate-900">AI Draft Review Queue ({{ draft_queue|length }})</h2>
+      <p class="text-xs text-slate-500">Review, edit, regenerate, or approve personalized Step 1 drafts before sending.</p>
+    </div>
+  </div>
+  {% if draft_queue %}
+    <div class="space-y-4">
+      {% for log in draft_queue %}
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <span class="font-bold text-slate-900 text-sm">{{ log.lead.business_name }}</span>
+              <span class="text-slate-500 ml-2 font-mono">{{ log.lead.email }}</span>
+              <span class="ml-2 px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">Variant {{ log.ab_variant }}</span>
+              <span class="ml-1 px-2 py-0.5 rounded {{ 'bg-emerald-50 text-emerald-700 border border-emerald-200' if log.draft_status == 'approved' else 'bg-amber-50 text-amber-700 border border-amber-200' }}">
+                {{ log.draft_status }}
+              </span>
+            </div>
+            <div class="flex items-center gap-2">
+              {% if log.draft_status != 'approved' %}
+                <form method="POST" action="{{ url_for('campaigns.draft_approve', log_id=log.id) }}">
+                  <button class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">Approve &amp; Queue</button>
+                </form>
+              {% endif %}
+              <form method="POST" action="{{ url_for('campaigns.draft_regenerate', log_id=log.id) }}">
+                <button class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-semibold">Regenerate</button>
+              </form>
+              <form method="POST" action="{{ url_for('campaigns.draft_reject', log_id=log.id) }}">
+                <button class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-semibold">Reject</button>
+              </form>
+            </div>
+          </div>
+
+          <form method="POST" action="{{ url_for('campaigns.draft_edit', log_id=log.id) }}" class="space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-1">Subject A</label>
+                <input type="text" name="subject" value="{{ log.subject or '' }}" placeholder="Click Generate AI Drafts or write manually"
+                       class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 shadow-xl text-slate-900" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-1">Subject B (A/B Test)</label>
+                <input type="text" name="subject_b" value="{{ log.subject_b or '' }}"
+                       class="w-full px-3 py-1.5 rounded-lg bg-white border border-slate-200 shadow-xl text-slate-900" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">Email Body</label>
+              <textarea name="body" rows="4" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 shadow-xl text-slate-900">{{ log.body or '' }}</textarea>
+            </div>
+            <div class="flex gap-2">
+              <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 font-semibold">Save Edits</button>
+              <button type="submit" name="approve_after" value="1" class="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-600 text-white font-semibold">Save &amp; Approve</button>
+            </div>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="text-xs text-slate-500">No drafts in review queue. Enroll verified leads below and click <strong>Generate AI Drafts</strong>.</p>
+  {% endif %}
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+  <!-- Enroll Eligible Leads -->
+  <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-5">
+    <h2 class="text-base font-semibold text-slate-900 mb-2">Enroll Verified Leads ({{ eligible_leads|length }} available)</h2>
+    <p class="text-xs text-slate-500 mb-3">Automatically filters out invalid, suppressed, replied, bounced, or already-active leads.</p>
+    <form method="POST" action="{{ url_for('campaigns.enroll', campaign_id=campaign.id) }}" class="space-y-3">
+      <div class="max-h-64 overflow-y-auto border border-slate-200 rounded-lg divide-y divide-slate-200 text-xs">
+        <label class="flex items-center gap-2 p-2.5 bg-slate-50 sticky top-0 font-semibold text-slate-700">
+          <input type="checkbox" onclick="toggleSelectAll(this, '.enroll-cb')" class="rounded bg-white border-slate-300" />
+          <span>Select All Shown</span>
+        </label>
+        {% for lead in eligible_leads %}
+          <label class="flex items-center justify-between gap-2 p-2.5 hover:bg-slate-100/40 cursor-pointer">
+            <span class="flex items-center gap-2">
+              <input type="checkbox" name="lead_ids" value="{{ lead.id }}" class="enroll-cb rounded bg-white border-slate-300" />
+              <span class="text-slate-900 font-medium">{{ lead.business_name }}</span>
+              <span class="text-slate-500 font-mono">{{ lead.email }}</span>
+            </span>
+            <span class="px-1.5 py-0.5 rounded text-[10px] {{ 'bg-emerald-50 text-emerald-700 border border-emerald-200' if lead.verification_status == 'valid' else 'bg-amber-50 text-amber-700 border border-amber-200' }}">
+              {{ lead.verification_status }}
+            </span>
+          </label>
+        {% else %}
+          <div class="p-4 text-slate-500 text-center">No un-enrolled eligible leads with emails found.</div>
+        {% endfor %}
+      </div>
+      <label class="flex items-center gap-2 text-xs text-slate-700">
+        <input type="checkbox" name="generate_now" value="1" checked class="rounded bg-white border-slate-300" />
+        <span>Generate AI personalized drafts immediately upon enrolling</span>
+      </label>
+      <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">
+        Enroll Selected Leads
+      </button>
+    </form>
+  </div>
+
+  <!-- Campaign Settings -->
+  <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-5">
+    <h2 class="text-base font-semibold text-slate-900 mb-3">Throttling, Schedule &amp; Safety Settings</h2>
+    <form method="POST" action="{{ url_for('campaigns.update', campaign_id=campaign.id) }}" class="space-y-3 text-xs">
+      <div>
+        <label class="block text-slate-700 mb-1">Campaign Name</label>
+        <input type="text" name="name" value="{{ campaign.name }}" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-slate-700 mb-1">Timezone</label>
+          <input type="text" name="timezone" value="{{ campaign.timezone }}" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-slate-700 mb-1">Start</label>
+          <input type="time" name="send_window_start" value="{{ campaign.send_window_start }}" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-slate-700 mb-1">End</label>
+          <input type="time" name="send_window_end" value="{{ campaign.send_window_end }}" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-slate-700 mb-1">Active Days</label>
+        <div class="flex flex-wrap gap-2">
+          {% set active_days = (campaign.send_days or '').split(',') %}
+          {% for idx, label in [('0','Mon'),('1','Tue'),('2','Wed'),('3','Thu'),('4','Fri'),('5','Sat'),('6','Sun')] %}
+            <label class="flex items-center gap-1 px-2 py-1 rounded bg-white border border-slate-300 focus:outline-none focus:border-indigo-500">
+              <input type="checkbox" name="send_days" value="{{ idx }}" {{ 'checked' if idx in active_days }} />
+              <span>{{ label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-slate-700 mb-1">Min Delay (s)</label>
+          <input type="number" name="min_delay_seconds" value="{{ campaign.min_delay_seconds }}" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-slate-700 mb-1">Max Delay (s)</label>
+          <input type="number" name="max_delay_seconds" value="{{ campaign.max_delay_seconds }}" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-slate-700 mb-1">Bounce Pause %</label>
+          <input type="number" step="0.5" name="bounce_pause_threshold" value="{{ campaign.bounce_pause_threshold }}" class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-4 pt-1">
+        <label class="flex items-center gap-2 text-slate-700">
+          <input type="checkbox" name="plain_text_mode" value="1" {{ 'checked' if campaign.plain_text_mode }} />
+          <span>Plain-Text Mode</span>
+        </label>
+        <label class="flex items-center gap-2 text-slate-700">
+          <input type="checkbox" name="auto_approve" value="1" {{ 'checked' if campaign.auto_approve }} />
+          <span>Auto-Approve AI Drafts</span>
+        </label>
+        <label class="flex items-center gap-2 text-slate-700">
+          <input type="checkbox" name="use_lead_timezone" value="1" {{ 'checked' if campaign.use_lead_timezone }} />
+          <span>Send in Lead Local Business Hours (9–4)</span>
+        </label>
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-semibold">
+        Save Campaign Settings
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- 3-Step Sequence Editor -->
+<div class="bg-white border border-slate-200 shadow-sm rounded-xl p-5 mb-6">
+  <h2 class="text-base font-semibold text-slate-900 mb-1">3-Step Sequence Builder</h2>
+  <p class="text-xs text-slate-500 mb-4">Tokens: <code>{{ '{{first_name}}' }}</code>, <code>{{ '{{company_name}}' }}</code>, <code>{{ '{{original_subject}}' }}</code>, <code>{{ '{{sender_name}}' }}</code>, <code>{{ '{{user_offer}}' }}</code></p>
+  <form method="POST" action="{{ url_for('campaigns.save_steps', campaign_id=campaign.id) }}" class="space-y-4 text-xs">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      {% for step in campaign.steps %}
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-indigo-700">Step {{ step.step_number }}</span>
+            <span class="text-slate-500">{{ 'AI Personalized' if step.use_ai_personalization else 'Template Follow-up' }}</span>
+          </div>
+          <input type="text" name="step_{{ step.step_number }}_name" value="{{ step.name }}" class="w-full px-2.5 py-1.5 rounded bg-white border border-slate-200 shadow-xl text-slate-900" />
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">Delay Days (after previous step)</label>
+            <input type="number" name="step_{{ step.step_number }}_delay" value="{{ step.delay_days }}" min="0" class="w-full px-2.5 py-1.5 rounded bg-white border border-slate-200 shadow-xl text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">Subject Template</label>
+            <input type="text" name="step_{{ step.step_number }}_subject" value="{{ step.subject_template }}" class="w-full px-2.5 py-1.5 rounded bg-white border border-slate-200 shadow-xl text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">Body Template</label>
+            <textarea name="step_{{ step.step_number }}_body" rows="5" class="w-full px-2.5 py-1.5 rounded bg-white border border-slate-200 shadow-xl text-slate-800">{{ step.body_template }}</textarea>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    <button type="submit" class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">
+      Save Sequence Steps
+    </button>
+  </form>
+</div>
+
+<!-- Email Logs -->
+<div class="bg-white border border-slate-200 shadow-sm rounded-xl p-5">
+  <h2 class="text-base font-semibold text-slate-900 mb-4">Recent Email Logs</h2>
+  {% if email_logs %}
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="text-slate-500 border-b border-slate-200">
+          <tr>
+            <th class="py-2 pr-4">Lead</th>
+            <th class="py-2 pr-4">Step / Var</th>
+            <th class="py-2 pr-4">Subject</th>
+            <th class="py-2 pr-4">Status</th>
+            <th class="py-2 pr-4">Sender</th>
+            <th class="py-2">Scheduled / Sent</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+          {% for log in email_logs %}
+            <tr>
+              <td class="py-2.5 pr-4 text-slate-900">{{ log.lead.business_name }} <span class="text-slate-500 font-mono">({{ log.lead.email }})</span></td>
+              <td class="py-2.5 pr-4 text-slate-700">Step {{ log.step_number }} ({{ log.ab_variant }})</td>
+              <td class="py-2.5 pr-4 text-slate-800 truncate max-w-[220px]">{{ log.active_subject() or '—' }}</td>
+              <td class="py-2.5 pr-4">
+                <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200">{{ log.status }}</span>
+                {% if log.error_message %}<div class="text-[10px] text-rose-600 mt-0.5">{{ log.error_message[:80] }}</div>{% endif %}
+              </td>
+              <td class="py-2.5 pr-4 text-slate-500">{{ log.sender_account.email if log.sender_account else 'Auto' }}</td>
+              <td class="py-2.5 text-slate-500">
+                {% if log.sent_at %}Sent {{ log.sent_at.strftime('%m-%d %H:%M') }}
+                {% elif log.scheduled_for %}Due {{ log.scheduled_for.strftime('%m-%d %H:%M') }}
+                {% else %}—{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="text-xs text-slate-500">No email logs yet.</p>
+  {% endif %}
+</div>
+{% endblock %}

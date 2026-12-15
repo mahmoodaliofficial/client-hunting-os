@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}Project Leads — Client-Hunting OS{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Freelance Project Leads</h1>
+    <p class="text-sm text-slate-500">Live projects across Freelancer, HackerNews, Mastodon, GitHub, Dev.to, Reddit, LinkedIn &amp; Social Search. Auto-extracts client emails and sends pitches automatically.</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <form method="POST" action="{{ url_for('job_radar.toggle_manual_alerts') }}">
+      <button class="px-3.5 py-2.5 rounded-xl border text-xs font-semibold shadow-sm transition {{ 'bg-amber-50 border-amber-300 text-amber-800 hover:bg-amber-100' if notify_manual_matches else 'bg-indigo-50 border-indigo-200 text-indigo-700 hover:bg-indigo-100' }}">
+        {{ 'Manual Alerts: ON (Showing All)' if notify_manual_matches else 'Hands-Free Alerts: Auto-Applied Only' }}
+      </button>
+    </form>
+    <form method="POST" action="{{ url_for('job_radar.trigger_scan') }}">
+      <button class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-sm transition">
+        Scan Now
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="mb-6 bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-900">
+  <div>
+    <span class="font-bold">⚡ 100% Hands-Free Autopilot Active:</span>
+    The bot has automatically applied to <strong>{{ auto_applied_total }}</strong> project leads and sent <strong>{{ campaign_emails_sent }}</strong> automated business outreach emails for you. Posts without a public email stay quietly in <strong>Platform-Only</strong> so your phone isn't spammed.
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <!-- Main Feed -->
+  <div class="lg:col-span-2 space-y-4">
+    <!-- Status Tabs & Search -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-3 shadow-sm">
+      <div class="flex flex-wrap gap-1.5 text-xs">
+        {% for st, label in [('Applied', 'Auto-Applied'), ('New', 'Platform-Only (No Email)'), ('Saved', 'Saved'), ('Ignored', 'Ignored'), ('Filtered', 'Filtered'), ('All', 'All')] %}
+          <a href="{{ url_for('job_radar.index', status=st, q=q) }}"
+             class="px-3 py-1.5 rounded-xl font-semibold transition {{ 'bg-indigo-600 text-white shadow-sm' if status_filter == st else 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}">
+            {{ label }} {% if st in counts %}({{ counts[st] }}){% endif %}
+          </a>
+        {% endfor %}
+      </div>
+      <form method="GET" action="{{ url_for('job_radar.index') }}" class="flex gap-2">
+        <input type="hidden" name="status" value="{{ status_filter }}" />
+        <input type="text" name="q" value="{{ q }}" placeholder="Search projects..."
+               class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500" />
+        <button class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-xs font-semibold text-slate-700">Go</button>
+      </form>
+    </div>
+
+    {% if posts %}
+      {% for post in posts %}
+        <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="flex flex-wrap items-center gap-2 text-xs mb-1.5">
+                <span class="px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">{{ post.source }}</span>
+                <span class="px-2.5 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold">Score {{ post.relevance_score }}/10</span>
+                {% if post.contact_email %}
+                  <span class="px-2.5 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 font-mono">{{ post.contact_email }}</span>
+                {% endif %}
+                {% if post.auto_applied %}
+                  <span class="px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 font-semibold">Auto-Applied</span>
+                {% endif %}
+                <span class="text-slate-400">{{ post.discovered_at.strftime('%m-%d %H:%M') }}</span>
+              </div>
+              <a href="{{ post.url }}" target="_blank" rel="noopener noreferrer"
+                 class="text-base font-bold text-slate-900 hover:text-indigo-600">
+                {{ post.title }}
+              </a>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">{{ post.status }}</span>
+          </div>
+
+          {% if post.snippet %}
+            <p class="text-xs text-slate-600 leading-relaxed">{{ post.snippet[:380] }}{% if post.snippet|length > 380 %}...{% endif %}</p>
+          {% endif %}
+
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">Ready Pitch Message</label>
+            <textarea id="radar-draft-{{ post.id }}" rows="3"
+                      class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-xs text-slate-900 focus:outline-none focus:border-indigo-500">{{ post.ai_draft or '' }}</textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-1 text-xs">
+            <button type="button" onclick="copyDraftAndOpen('radar-draft-{{ post.id }}', '{{ post.url }}')"
+                    class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold shadow-sm transition">
+              Copy Pitch &amp; Open Post
+            </button>
+
+            {% if post.contact_email and not post.auto_applied %}
+              <form method="POST" action="{{ url_for('job_radar.send_pitch_now', lead_id=post.id) }}">
+                <button class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold shadow-sm transition">Send Pitch Now</button>
+              </form>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('job_radar.update_status', lead_id=post.id, current_status=status_filter) }}">
+              <input type="hidden" name="status" value="Applied" />
+              <button class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-semibold">Mark Applied</button>
+            </form>
+            <form method="POST" action="{{ url_for('job_radar.update_status', lead_id=post.id, current_status=status_filter) }}">
+              <input type="hidden" name="status" value="Saved" />
+              <button class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-medium">Save</button>
+            </form>
+            <form method="POST" action="{{ url_for('job_radar.update_status', lead_id=post.id, current_status=status_filter) }}">
+              <input type="hidden" name="status" value="Ignored" />
+              <button class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-500">Ignore</button>
+            </form>
+            <form method="POST" action="{{ url_for('job_radar.regenerate_pitch', lead_id=post.id) }}">
+              <button class="px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-medium">Rewrite</button>
+            </form>
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="bg-white border border-slate-200 rounded-2xl p-10 text-center text-sm text-slate-500 shadow-sm">
+        No projects in <strong>{{ status_filter }}</strong> yet. Click <strong>Scan for Fresh Projects Now</strong> above.
+      </div>
+    {% endif %}
+  </div>
+
+  <!-- Watchlist Keyword Manager -->
+  <div class="space-y-5">
+    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+      <h2 class="text-base font-bold text-slate-900 mb-3">Add Project Keyword</h2>
+      <form method="POST" action="{{ url_for('job_radar.add_watchlist') }}" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-700 font-medium mb-1">Keyword</label>
+          <input type="text" name="keyword" required placeholder="e.g. build an MVP"
+                 class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-slate-700 font-medium mb-1">Words to Skip</label>
+          <input type="text" name="negative_keywords" value="unpaid,intern,full-time,salaried,recruiter"
+                 class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div class="space-y-1.5 text-slate-700">
+          <label class="flex items-center gap-2"><input type="checkbox" name="sources" value="linkedin" checked /><span>LinkedIn Fresh Posts</span></label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="sources" value="reddit" checked /><span>Reddit Project Boards</span></label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="sources" value="feeds" checked /><span>Freelancer, HN, Mastodon &amp; Feeds</span></label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="sources" value="social" checked /><span>FB, Insta, Threads &amp; X (Public Search)</span></label>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-sm">
+          Add Keyword
+        </button>
+      </form>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+      <h2 class="text-base font-bold text-slate-900 mb-3">Tracked Keywords ({{ watchlists|length }})</h2>
+      {% if watchlists %}
+        <div class="space-y-2 text-xs max-h-96 overflow-y-auto pr-1">
+          {% for wl in watchlists %}
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+              <div class="font-semibold {{ 'text-slate-900' if wl.is_active else 'text-slate-400 line-through' }}">{{ wl.keyword }}</div>
+              <div class="flex gap-1.5">
+                <form method="POST" action="{{ url_for('job_radar.toggle_watchlist', wl_id=wl.id) }}">
+                  <button class="px-2 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">{{ 'Pause' if wl.is_active else 'On' }}</button>
+                </form>
+                <form method="POST" action="{{ url_for('job_radar.delete_watchlist', wl_id=wl.id) }}">
+                  <button class="px-2 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100">Del</button>
+                </form>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="text-xs text-slate-500">No keywords yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

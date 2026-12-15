@@ -1,0 +1,38 @@
+# Python & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual Environments
+.venv/
+venv/
+env/
+
+# Environment Secrets & Runtime Data (NEVER commit)
+.env
+.env.*
+!.env.example
+instance/
+*.db
+*.sqlite
+*.sqlite3
+.flask_secret
+
+# Logs, Tests & Temporary Outputs
+*.log
+.pytest_cache/
+.coverage
+htmlcov/
+playwright-report/
+test-results/
+
+# OS & Editor Files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/

@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Campaigns — Client-Hunting OS{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Cold Email Campaigns</h1>
+    <p class="text-sm text-slate-500">3-step automated sequences, A/B subject testing, warmup limits, and auto-stop on reply.</p>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <!-- Create Campaign Form -->
+  <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-6 h-fit">
+    <h2 class="text-lg font-semibold text-slate-900 mb-4">New Campaign</h2>
+    <form method="POST" action="{{ url_for('campaigns.create') }}" class="space-y-4 text-xs">
+      <div>
+        <label class="block text-slate-700 mb-1">Campaign Name</label>
+        <input type="text" name="name" required placeholder="e.g. Austin Marketing Agencies Q4"
+               class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 mb-1">Description</label>
+        <input type="text" name="description" placeholder="Python workflow automation pitch"
+               class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-slate-700 mb-1">Window Start</label>
+          <input type="time" name="send_window_start" value="09:00"
+                 class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-slate-700 mb-1">Window End</label>
+          <input type="time" name="send_window_end" value="17:00"
+                 class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-slate-700 mb-1">Timezone</label>
+        <input type="text" name="timezone" value="{{ default_tz }}"
+               class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-slate-700 mb-1">Min Delay (sec)</label>
+          <input type="number" name="min_delay_seconds" value="60" min="5"
+                 class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-slate-700 mb-1">Max Delay (sec)</label>
+          <input type="number" name="max_delay_seconds" value="240" min="10"
+                 class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+        </div>
+      </div>
+      <div class="space-y-2 pt-1">
+        <label class="flex items-center gap-2 text-slate-700">
+          <input type="checkbox" name="plain_text_mode" value="1" checked class="rounded bg-white border-slate-300" />
+          <span>Plain-Text Mode (High Inbox Placement)</span>
+        </label>
+        <label class="flex items-center gap-2 text-slate-700">
+          <input type="checkbox" name="auto_approve" value="1" class="rounded bg-white border-slate-300" />
+          <span>Auto-Approve AI Drafts</span>
+        </label>
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm">
+        Create 3-Step Campaign
+      </button>
+    </form>
+  </div>
+
+  <!-- Campaign Cards -->
+  <div class="lg:col-span-2 space-y-4">
+    {% if campaigns %}
+      {% for c in campaigns %}
+        {% set st = stats_map[c.id] %}
+        {% set badge = {
+          'active': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          'paused': 'bg-amber-50 text-amber-700 border-amber-200',
+          'draft': 'bg-slate-100 text-slate-700 border-slate-300',
+          'completed': 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+        }.get(c.status, 'bg-slate-100 text-slate-700') %}
+        <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+            <div>
+              <div class="flex items-center gap-2.5">
+                <a href="{{ url_for('campaigns.detail', campaign_id=c.id) }}" class="text-lg font-bold text-slate-900 hover:text-indigo-600">
+                  {{ c.name }}
+                </a>
+                <span class="px-2 py-0.5 rounded border text-[11px] font-semibold uppercase {{ badge }}">{{ c.status }}</span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">{{ c.description or '3-step personalized sequence' }}</p>
+            </div>
+            <a href="{{ url_for('campaigns.detail', campaign_id=c.id) }}"
+               class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold text-center">
+              Open Builder &amp; Queue
+            </a>
+          </div>
+
+          {% if c.pause_reason %}
+            <div class="mb-3 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+              {{ c.pause_reason }}
+            </div>
+          {% endif %}
+
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center text-xs bg-slate-50 rounded-lg p-3 border border-slate-200">
+            <div><div class="text-slate-500">Enrolled</div><div class="text-slate-900 font-bold mt-0.5">{{ st.enrolled }}</div></div>
+            <div><div class="text-slate-500">Pending Review</div><div class="text-amber-700 font-bold mt-0.5">{{ st.pending_review }}</div></div>
+            <div><div class="text-slate-500">Queued</div><div class="text-indigo-700 font-bold mt-0.5">{{ st.queued }}</div></div>
+            <div><div class="text-slate-500">Sent</div><div class="text-emerald-700 font-bold mt-0.5">{{ st.sent }}</div></div>
+            <div><div class="text-slate-500">Replies</div><div class="text-slate-900 font-bold mt-0.5">{{ st.replies }}</div></div>
+            <div><div class="text-slate-500">Bounce %</div><div class="text-rose-700 font-bold mt-0.5">{{ st.bounce_rate }}%</div></div>
+          </div>
+        </div>
+      {% endfor %}
+    {% else %}
+      <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-10 text-center text-sm text-slate-500">
+        No campaigns created yet. Create your first 3-step sequence on the left.
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

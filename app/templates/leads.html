@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% block title %}Leads &amp; Blacklist — Client-Hunting OS{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Leads &amp; Global Suppression</h1>
+    <p class="text-sm text-slate-500">
+      Total: {{ counts.total }} | <span class="text-emerald-600">Valid: {{ counts.valid }}</span> |
+      <span class="text-amber-600">Risky: {{ counts.risky }}</span> |
+      <span class="text-rose-600">Invalid: {{ counts.invalid }}</span> |
+      Blacklisted: {{ counts.suppressed }}
+    </p>
+  </div>
+  <div class="flex gap-2">
+    <a href="{{ url_for('leads.index', tab='leads') }}"
+       class="px-4 py-2 rounded-lg text-xs font-semibold {{ 'bg-indigo-600 text-white' if tab == 'leads' else 'bg-slate-100 text-slate-700' }}">
+      All Leads ({{ counts.total }})
+    </a>
+    <a href="{{ url_for('leads.index', tab='suppression') }}"
+       class="px-4 py-2 rounded-lg text-xs font-semibold {{ 'bg-rose-600 text-white' if tab == 'suppression' else 'bg-slate-100 text-slate-700' }}">
+      Global Suppression List ({{ counts.suppressed }})
+    </a>
+  </div>
+</div>
+
+{% if tab == 'suppression' %}
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-5">
+      <h2 class="text-base font-semibold text-slate-900 mb-2">Add Email or Domain to Blacklist</h2>
+      <p class="text-xs text-slate-500 mb-4">Blocked contacts are immediately cancelled from any active outreach and prevented from future sending.</p>
+      <form method="POST" action="{{ url_for('leads.suppression_add') }}" class="space-y-3">
+        <div>
+          <label class="block text-xs text-slate-700 mb-1">Email or Domain</label>
+          <input type="text" name="value" required placeholder="e.g. jane@acme.com or acme.com"
+                 class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-700 mb-1">Reason</label>
+          <input type="text" name="reason" placeholder="Manual opt-out / competitor"
+                 class="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900" />
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-sm font-semibold">
+          Add to Suppression List
+        </button>
+      </form>
+    </div>
+
+    <div class="lg:col-span-2 bg-white border border-slate-200 shadow-sm rounded-xl p-5">
+      <h2 class="text-base font-semibold text-slate-900 mb-4">Suppressed Emails &amp; Domains</h2>
+      {% if suppressions %}
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="py-2 pr-4">Value</th>
+                <th class="py-2 pr-4">Type</th>
+                <th class="py-2 pr-4">Source</th>
+                <th class="py-2 pr-4">Reason</th>
+                <th class="py-2">Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200">
+              {% for s in suppressions %}
+                <tr>
+                  <td class="py-2.5 pr-4 font-mono text-rose-700">{{ s.value }}</td>
+                  <td class="py-2.5 pr-4 uppercase text-slate-500">{{ s.entry_type }}</td>
+                  <td class="py-2.5 pr-4 text-slate-700">{{ s.source }}</td>
+                  <td class="py-2.5 pr-4 text-slate-500">{{ s.reason or '-' }}</td>
+                  <td class="py-2.5">
+                    <form method="POST" action="{{ url_for('leads.suppression_delete', entry_id=s.id) }}">
+                      <button class="text-xs text-slate-500 hover:text-rose-600">Remove</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-xs text-slate-500 py-6 text-center">Suppression list is empty.</p>
+      {% endif %}
+    </div>
+  </div>
+{% else %}
+  <!-- Filter Bar -->
+  <form method="GET" action="{{ url_for('leads.index') }}" class="bg-white border border-slate-200 shadow-sm rounded-xl p-4 mb-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+    <input type="text" name="q" value="{{ q }}" placeholder="Search name, email, domain..."
+           class="px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-xs text-slate-900" />
+    <select name="verification" class="px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-xs text-slate-900">
+      <option value="all">All Verification</option>
+      {% for v in ['valid', 'risky', 'invalid', 'unverified'] %}
+        <option value="{{ v }}" {{ 'selected' if verification == v }}>{{ v|capitalize }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" class="px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-xs text-slate-900">
+      <option value="all">All Statuses</option>
+      {% for st in ['new', 'in_campaign', 'replied', 'bounced', 'unsubscribed', 'completed'] %}
+        <option value="{{ st }}" {{ 'selected' if status_filter == st }}>{{ st|replace('_', ' ')|capitalize }}</option>
+      {% endfor %}
+    </select>
+    <select name="niche" class="px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-xs text-slate-900">
+      <option value="all">All Niches</option>
+      {% for n in niches %}
+        <option value="{{ n }}" {{ 'selected' if niche_filter == n }}>{{ n }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">
+      Filter Leads
+    </button>
+  </form>
+
+  <!-- Bulk Enroll Bar -->
+  {% if campaigns %}
+    <form id="bulk-enroll-form" method="POST" action="{{ url_for('leads.bulk_enroll') }}"
+          class="bg-white border border-slate-200 shadow-sm rounded-xl p-3.5 mb-4 flex flex-wrap items-center gap-3 text-xs">
+      <span class="text-slate-700 font-medium">Enroll selected leads into campaign:</span>
+      <select name="campaign_id" required class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900">
+        {% for c in campaigns %}
+          <option value="{{ c.id }}">{{ c.name }} ({{ c.status }})</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">
+        Enroll Checked
+      </button>
+      <button type="submit" name="enroll_all_valid" value="1"
+              class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-semibold">
+        Enroll All Valid Leads
+      </button>
+    </form>
+  {% endif %}
+
+  <!-- Leads Table -->
+  <div class="bg-white border border-slate-200 shadow-sm rounded-xl overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+          <tr>
+            <th class="p-3 w-8">
+              <input type="checkbox" onclick="toggleSelectAll(this, '.lead-checkbox')" class="rounded bg-white border-slate-300" />
+            </th>
+            <th class="p-3">Business &amp; Contact</th>
+            <th class="p-3">Email &amp; Shield</th>
+            <th class="p-3">Website / Enrich</th>
+            <th class="p-3">Niche / Location</th>
+            <th class="p-3">Status</th>
+            <th class="p-3 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-200">
+          {% for lead in leads %}
+            {% set v_cls = {
+              'valid': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+              'risky': 'bg-amber-50 text-amber-700 border-amber-200',
+              'invalid': 'bg-rose-50 text-rose-700 border border-rose-200',
+              'unverified': 'bg-slate-100 text-slate-700 border-slate-300'
+            }.get(lead.verification_status, 'bg-slate-100 text-slate-700') %}
+            <tr class="hover:bg-slate-50">
+              <td class="p-3">
+                <input type="checkbox" name="lead_ids" value="{{ lead.id }}" form="bulk-enroll-form"
+                       class="lead-checkbox rounded bg-white border-slate-300" />
+              </td>
+              <td class="p-3">
+                <div class="font-semibold text-slate-900">{{ lead.business_name }}</div>
+                <div class="text-slate-500">
+                  {{ lead.first_name or '' }} {{ lead.last_name or '' }}
+                  {% if lead.phone %}<span class="ml-1 text-slate-500">• {{ lead.phone }}</span>{% endif %}
+                </div>
+              </td>
+              <td class="p-3">
+                <div class="font-mono text-slate-800">{{ lead.email or '—' }}</div>
+                <div class="mt-1 flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded border text-[10px] font-semibold {{ v_cls }}">
+                    {{ lead.verification_status }}
+                  </span>
+                  {% if lead.verification_reason %}
+                    <span class="text-[10px] text-slate-500">{{ lead.verification_reason }}</span>
+                  {% endif %}
+                </div>
+              </td>
+              <td class="p-3">
+                {% if lead.website %}
+                  <a href="{{ lead.website }}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline block truncate max-w-[180px]">
+                    {{ lead.domain or lead.website }}
+                  </a>
+                {% else %}
+                  <span class="text-slate-500">No website</span>
+                {% endif %}
+                <span class="text-[10px] text-slate-500">{{ lead.enrichment_status }}</span>
+              </td>
+              <td class="p-3 text-slate-700">
+                <div>{{ lead.niche or lead.category or '—' }}</div>
+                <div class="text-slate-500">{{ lead.location or '' }}</div>
+              </td>
+              <td class="p-3">
+                <span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-800 text-[11px]">
+                  {{ lead.status }}
+                </span>
+              </td>
+              <td class="p-3 text-right">
+                <div class="inline-flex items-center gap-1.5">
+                  <button type="button" onclick="openModal('lead-modal-{{ lead.id }}')"
+                          class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800">
+                    Inspect
+                  </button>
+                  <form method="POST" action="{{ url_for('leads.enrich_single', lead_id=lead.id) }}">
+                    <button class="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700">Enrich</button>
+                  </form>
+                  <form method="POST" action="{{ url_for('leads.verify_single', lead_id=lead.id) }}">
+                    <button class="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700">Verify</button>
+                  </form>
+                  <form method="POST" action="{{ url_for('leads.delete_lead', lead_id=lead.id) }}">
+                    <button class="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700">Del</button>
+                  </form>
+                </div>
+
+                <!-- Lead Inspect & Edit Modal -->
+                <div id="lead-modal-{{ lead.id }}" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4 text-left">
+                  <div class="bg-white border border-slate-200 shadow-xl rounded-2xl max-w-2xl w-full p-6 max-h-[90vh] overflow-y-auto">
+                    <div class="flex items-center justify-between mb-4">
+                      <h3 class="text-lg font-bold text-slate-900">{{ lead.business_name }}</h3>
+                      <button type="button" onclick="closeModal('lead-modal-{{ lead.id }}')" class="text-slate-500 hover:text-slate-900 text-sm">Close</button>
+                    </div>
+                    <form method="POST" action="{{ url_for('leads.update_lead', lead_id=lead.id) }}" class="space-y-3 mb-5">
+                      <div class="grid grid-cols-2 gap-3">
+                        <div>
+                          <label class="block text-[11px] text-slate-500 mb-1">Business Name</label>
+                          <input type="text" name="business_name" value="{{ lead.business_name }}" class="w-full px-3 py-1.5 rounded bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+                        </div>
+                        <div>
+                          <label class="block text-[11px] text-slate-500 mb-1">Email</label>
+                          <input type="email" name="email" value="{{ lead.email or '' }}" class="w-full px-3 py-1.5 rounded bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+                        </div>
+                        <div>
+                          <label class="block text-[11px] text-slate-500 mb-1">First Name</label>
+                          <input type="text" name="first_name" value="{{ lead.first_name or '' }}" class="w-full px-3 py-1.5 rounded bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+                        </div>
+                        <div>
+                          <label class="block text-[11px] text-slate-500 mb-1">Website</label>
+                          <input type="text" name="website" value="{{ lead.website or '' }}" class="w-full px-3 py-1.5 rounded bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+                        </div>
+                        <div>
+                          <label class="block text-[11px] text-slate-500 mb-1">Niche</label>
+                          <input type="text" name="niche" value="{{ lead.niche or '' }}" class="w-full px-3 py-1.5 rounded bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+                        </div>
+                        <div>
+                          <label class="block text-[11px] text-slate-500 mb-1">Location</label>
+                          <input type="text" name="location" value="{{ lead.location or '' }}" class="w-full px-3 py-1.5 rounded bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-slate-900" />
+                        </div>
+                      </div>
+                      <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">
+                        Save &amp; Re-Verify
+                      </button>
+                    </form>
+                    <div class="border-t border-slate-200 pt-4 space-y-2">
+                      <div class="text-xs font-semibold text-slate-700">Website Context (AI Personalization Input)</div>
+                      <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700 max-h-48 overflow-y-auto whitespace-pre-wrap">{{ lead.website_context or 'Not enriched yet.' }}</div>
+                      {% if lead.social_links_dict %}
+                        <div class="text-xs text-slate-500 pt-1">
+                          Socials:
+                          {% for k, v in lead.social_links_dict.items() %}
+                            <a href="{{ v }}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline mr-2">{{ k }}</a>
+                          {% endfor %}
+                        </div>
+                      {% endif %}
+                    </div>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="7" class="p-8 text-center text-slate-500">No leads found matching current filters.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Pagination -->
+  {% if pagination.pages > 1 %}
+    <div class="flex items-center justify-between mt-4 text-xs text-slate-500">
+      <span>Page {{ pagination.page }} of {{ pagination.pages }}</span>
+      <div class="flex gap-2">
+        {% if pagination.has_prev %}
+          <a href="{{ url_for('leads.index', page=pagination.prev_num, q=q, verification=verification, status=status_filter, niche=niche_filter) }}"
+             class="px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800">Prev</a>
+        {% endif %}
+        {% if pagination.has_next %}
+          <a href="{{ url_for('leads.index', page=pagination.next_num, q=q, verification=verification, status=status_filter, niche=niche_filter) }}"
+             class="px-3 py-1.5 rounded bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800">Next</a>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+{% endif %}
+{% endblock %}

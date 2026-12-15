@@ -1,0 +1,51 @@
+<div class="flex items-center justify-between mb-4">
+  <h2 class="text-base font-semibold text-slate-900">Recent Scrape Jobs</h2>
+  <span class="text-xs text-slate-500">Auto-refreshes every 4s</span>
+</div>
+
+{% if jobs %}
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-xs">
+      <thead class="text-slate-500 border-b border-slate-200">
+        <tr>
+          <th class="py-2.5 pr-4">Query</th>
+          <th class="py-2.5 pr-4">Engine</th>
+          <th class="py-2.5 pr-4">Status</th>
+          <th class="py-2.5 pr-4">Found</th>
+          <th class="py-2.5 pr-4">New</th>
+          <th class="py-2.5 pr-4">Dupes</th>
+          <th class="py-2.5">Notes / Created</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-200">
+        {% for job in jobs %}
+          {% set st_cls = {
+            'completed': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            'running': 'bg-indigo-50 text-indigo-700 border border-indigo-200',
+            'queued': 'bg-amber-50 text-amber-700 border-amber-200',
+            'failed': 'bg-rose-50 text-rose-700 border border-rose-200'
+          }.get(job.status, 'bg-slate-100 text-slate-700 border-slate-300') %}
+          <tr>
+            <td class="py-3 pr-4 font-medium text-slate-900">{{ job.niche }} <span class="text-slate-500">in</span> {{ job.location }}</td>
+            <td class="py-3 pr-4 text-slate-700 uppercase">{{ job.scraper_mode }}</td>
+            <td class="py-3 pr-4">
+              <span class="px-2 py-0.5 rounded border text-[11px] font-semibold {{ st_cls }}">{{ job.status }}</span>
+            </td>
+            <td class="py-3 pr-4 text-slate-800">{{ job.total_found }}</td>
+            <td class="py-3 pr-4 text-emerald-600 font-semibold">{{ job.new_leads }}</td>
+            <td class="py-3 pr-4 text-slate-500">{{ job.duplicates_skipped }}</td>
+            <td class="py-3 text-slate-500">
+              {% if job.error_message %}
+                <span class="text-rose-600">{{ job.error_message[:120] }}</span>
+              {% else %}
+                {{ job.created_at.strftime('%Y-%m-%d %H:%M') }}
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="text-xs text-slate-500 py-4 text-center">No Google Maps scrape jobs launched yet.</p>
+{% endif %}

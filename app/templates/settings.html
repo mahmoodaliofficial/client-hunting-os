@@ -1,0 +1,556 @@
+{% extends "base.html" %}
+{% block title %}Settings — Client-Hunting OS{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Settings</h1>
+    <p class="text-sm text-slate-500">Manage your profile, 24/7 autopilot, phone alerts, and API keys.</p>
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <form method="POST" action="{{ url_for('settings.test_ntfy') }}">
+      <button class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold text-white shadow-sm">
+        Test Phone Alert
+      </button>
+    </form>
+    <form method="POST" action="{{ url_for('settings.run_autopilot_now') }}">
+      <button class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-white shadow-sm">
+        Run Autopilot Now
+      </button>
+    </form>
+    <details class="relative">
+      <summary class="list-none cursor-pointer px-3.5 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 shadow-sm">
+        More Tools ▾
+      </summary>
+      <div class="absolute right-0 mt-2 w-52 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 z-20 space-y-1 text-xs">
+        <form method="POST" action="{{ url_for('settings.expand_targets_now') }}">
+          <button class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-slate-700 font-medium">Expand 20 AI Targets</button>
+        </form>
+        <form method="POST" action="{{ url_for('settings.run_ab_optimizer_now') }}">
+          <button class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-slate-700 font-medium">Run A/B Optimizer</button>
+        </form>
+        <form method="POST" action="{{ url_for('settings.trigger_daily_summary') }}">
+          <button class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-slate-700 font-medium">Send Daily Report Now</button>
+        </form>
+        <form method="POST" action="{{ url_for('settings.test_telegram') }}">
+          <button class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-slate-700 font-medium">Test Telegram Bot</button>
+        </form>
+        <form method="POST" action="{{ url_for('settings.test_whatsapp') }}">
+          <button class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-100 text-slate-700 font-medium">Test WhatsApp Alert</button>
+        </form>
+      </div>
+    </details>
+  </div>
+</div>
+
+<!-- Clean 4-Tab Navigation -->
+<div class="flex flex-wrap gap-2 mb-5 border-b border-slate-200 pb-3" id="settings-tabs">
+  <button type="button" onclick="showSettingsTab('profile')" data-tab-btn="profile"
+          class="settings-tab-btn px-4 py-2 rounded-xl text-xs font-semibold transition bg-indigo-600 text-white shadow-sm">
+    1. My Profile &amp; Booking
+  </button>
+  <button type="button" onclick="showSettingsTab('autopilot')" data-tab-btn="autopilot"
+          class="settings-tab-btn px-4 py-2 rounded-xl text-xs font-semibold transition bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
+    2. 24/7 Autopilot
+  </button>
+  <button type="button" onclick="showSettingsTab('alerts')" data-tab-btn="alerts"
+          class="settings-tab-btn px-4 py-2 rounded-xl text-xs font-semibold transition bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
+    3. Phone &amp; Alerts
+  </button>
+  <button type="button" onclick="showSettingsTab('api')" data-tab-btn="api"
+          class="settings-tab-btn px-4 py-2 rounded-xl text-xs font-semibold transition bg-white text-slate-600 border border-slate-200 hover:bg-slate-100">
+    4. API Keys &amp; Advanced
+  </button>
+</div>
+
+<!-- Main Settings Form (All inputs stay mounted inside 1 form so Save always preserves everything) -->
+<form method="POST" action="{{ url_for('settings.save') }}" class="space-y-6 mb-10">
+
+  <!-- TAB 1: Profile & Booking -->
+  <div data-tab-panel="profile" class="settings-tab-panel bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4 text-xs">
+    <div>
+      <h2 class="text-base font-bold text-slate-900">Your Profile &amp; Meeting Link</h2>
+      <p class="text-slate-500 mt-0.5">AI uses this info to write tailored cold emails, freelance pitches, and booking replies.</p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Your Name</label>
+        <input type="text" name="sender_name" value="{{ settings.sender_name }}" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Title / Role</label>
+        <input type="text" name="sender_title" value="{{ settings.sender_title }}" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-indigo-500" />
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-slate-700 font-medium mb-1">Skills (Used for Job Radar &amp; Pitches)</label>
+      <input type="text" name="user_skills" value="{{ settings.user_skills }}" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-indigo-500" />
+    </div>
+
+    <div>
+      <label class="block text-slate-700 font-medium mb-1">What You Build / Your Offer</label>
+      <textarea name="user_offer" rows="3" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-indigo-500">{{ settings.user_offer }}</textarea>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Portfolio / GitHub / Website Link</label>
+        <input type="text" name="portfolio_links" value="{{ settings.portfolio_links }}" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Closing Question (CTA)</label>
+        <input type="text" name="cta_preference" value="{{ settings.cta_preference }}" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-indigo-500" />
+      </div>
+    </div>
+
+    <div class="pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Meeting Booking Link (Calendly / Cal.com)</label>
+        <input type="url" name="booking_link" value="{{ settings.booking_link }}" placeholder="https://cal.com/your-name/15min" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500" />
+      </div>
+      <label class="flex items-center gap-2.5 pt-4 text-slate-700 font-medium cursor-pointer">
+        <input type="checkbox" name="auto_send_booking_reply" value="1" {% if settings.auto_send_booking_reply == 'true' %}checked{% endif %} class="rounded border-slate-300 text-indigo-600" />
+        <span>Auto-reply when a client shows interest</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- TAB 2: 24/7 Autopilot -->
+  <div data-tab-panel="autopilot" class="settings-tab-panel hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5 text-xs">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-200">
+      <div>
+        <h2 class="text-base font-bold text-slate-900">24/7 Autopilot Settings</h2>
+        <p class="text-slate-500 mt-0.5">Finds clients, checks emails, writes AI drafts, and sends automatically in each lead's office hours.</p>
+      </div>
+      <label class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-semibold cursor-pointer">
+        <input type="checkbox" name="autopilot_enabled" value="1" {% if settings.autopilot_enabled == 'true' %}checked{% endif %} class="rounded border-amber-300 text-amber-600" />
+        <span>Enable 24/7 Autopilot</span>
+      </label>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Min Queued Before Auto-Scrape</label>
+        <input type="number" name="autopilot_min_queue" value="{{ settings.autopilot_min_queue }}" min="1" max="500" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Leads Per Scrape Batch</label>
+        <input type="number" name="autopilot_results_per_scrape" value="{{ settings.autopilot_results_per_scrape }}" min="5" max="100" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div class="flex items-end pb-2">
+        <label class="flex items-center gap-2 text-slate-700 font-medium cursor-pointer">
+          <input type="checkbox" name="autopilot_auto_expand_targets" value="1" {% if settings.autopilot_auto_expand_targets == 'true' %}checked{% endif %} class="rounded border-slate-300 text-indigo-600" />
+          <span>Auto-generate 20 new targets when low</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-200">
+      <div class="space-y-2.5">
+        <label class="flex items-center gap-2 text-slate-800 font-semibold cursor-pointer">
+          <input type="checkbox" name="job_radar_auto_apply_enabled" value="1" {% if settings.job_radar_auto_apply_enabled == 'true' %}checked{% endif %} class="rounded border-slate-300 text-emerald-600" />
+          <span>Job Radar Instant Auto-Apply (when email found)</span>
+        </label>
+        <div>
+          <label class="block text-slate-700 font-medium mb-1">Auto-Apply Min Score (1–10)</label>
+          <input type="number" name="job_radar_auto_apply_min_score" value="{{ settings.job_radar_auto_apply_min_score }}" min="1" max="10" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-700 font-medium mb-1">Client Local Start</label>
+            <input type="time" name="lead_local_window_start" value="{{ settings.lead_local_window_start }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+          </div>
+          <div>
+            <label class="block text-slate-700 font-medium mb-1">Client Local End</label>
+            <input type="time" name="lead_local_window_end" value="{{ settings.lead_local_window_end }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-slate-700 font-medium mb-1">Sending Weekdays (0=Mon .. 4=Fri)</label>
+          <input type="text" name="lead_local_send_days" value="{{ settings.lead_local_send_days }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+        </div>
+      </div>
+    </div>
+
+    <div class="pt-3 border-t border-slate-200">
+      <div class="flex items-center justify-between mb-1">
+        <label class="block text-slate-700 font-medium">Target Industries &amp; Cities (<code>Niche | City, Country</code>)</label>
+        <span class="text-[11px] text-slate-400">Cursor #{{ settings.autopilot_target_cursor }}</span>
+      </div>
+      <textarea name="autopilot_targets" rows="6" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-800 font-mono text-[11px] focus:outline-none focus:border-indigo-500">{{ settings.autopilot_targets }}</textarea>
+    </div>
+  </div>
+
+  <!-- TAB 3: Phone & Alerts -->
+  <div data-tab-panel="alerts" class="settings-tab-panel hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4 text-xs">
+    <div>
+      <h2 class="text-base font-bold text-slate-900">Phone, WhatsApp &amp; Telegram Alerts</h2>
+      <p class="text-slate-500 mt-0.5">Get notified immediately when fresh freelance projects or client replies arrive.</p>
+    </div>
+
+    <div>
+      <label class="block text-slate-700 font-medium mb-1">ntfy.sh Phone Topic (Push Notifications)</label>
+      <input type="text" name="ntfy_topic" value="{{ settings.ntfy_topic }}" placeholder="e.g. aiclienthunting-m7492" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500" />
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Telegram Bot Token</label>
+        <input type="password" name="telegram_bot_token" value="{{ settings.telegram_bot_token }}" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Telegram Chat ID</label>
+        <input type="text" name="telegram_chat_id" value="{{ settings.telegram_chat_id }}" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">WhatsApp Phone (with country code)</label>
+        <input type="text" name="whatsapp_phone" value="{{ settings.whatsapp_phone }}" placeholder="923XXXXXXXXX" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">CallMeBot WhatsApp Key</label>
+        <input type="password" name="whatsapp_api_key" value="{{ settings.whatsapp_api_key }}" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900 focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Daily Summary Report Hour (0–23)</label>
+        <input type="number" name="daily_report_hour" value="{{ settings.daily_report_hour }}" min="0" max="23" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Your Local Timezone</label>
+        <input type="text" name="default_timezone" value="{{ settings.default_timezone }}" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: API Keys & Advanced -->
+  <div data-tab-panel="api" class="settings-tab-panel hidden bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5 text-xs">
+    <div>
+      <h2 class="text-base font-bold text-slate-900">AI Models, Search APIs &amp; Radar Rules</h2>
+      <p class="text-slate-500 mt-0.5">Configure API keys, scraper engines, Job Radar frequency, and A/B test thresholds.</p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Active AI Provider</label>
+        <select name="llm_provider" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900">
+          <option value="gemini" {{ 'selected' if settings.llm_provider == 'gemini' }}>Google Gemini API</option>
+          <option value="openai" {{ 'selected' if settings.llm_provider == 'openai' }}>OpenAI API</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Gemini API Key</label>
+        <input type="password" name="gemini_api_key" value="{{ settings.gemini_api_key }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Gemini Model</label>
+        <input type="text" name="gemini_model" value="{{ settings.gemini_model }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">OpenAI API Key</label>
+        <input type="password" name="openai_api_key" value="{{ settings.openai_api_key }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">OpenAI Model</label>
+        <input type="text" name="openai_model" value="{{ settings.openai_model }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Default Scraper Engine</label>
+        <select name="scraper_mode" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900">
+          <option value="playwright" {{ 'selected' if settings.scraper_mode == 'playwright' }}>Playwright Chromium</option>
+          <option value="auto" {{ 'selected' if settings.scraper_mode == 'auto' }}>Auto (Playwright + Fallback)</option>
+          <option value="serper" {{ 'selected' if settings.scraper_mode == 'serper' }}>Serper.dev Maps</option>
+          <option value="outscraper" {{ 'selected' if settings.scraper_mode == 'outscraper' }}>Outscraper Maps</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Tavily API Key <span class="text-xs font-semibold text-emerald-700">(1,000 Free/Month Forever — No Card)</span></label>
+        <input type="password" name="tavily_api_key" value="{{ settings.tavily_api_key }}" placeholder="tvly-..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+        <p class="text-[11px] text-slate-500 mt-1">Resets automatically on the 1st of every month. App auto-paces grouped LinkedIn/Reddit/Social scans so free credits last all month.</p>
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Brave Search API Key <span class="text-xs font-medium text-slate-500">($5/Month Recurring Free Backup)</span></label>
+        <input type="password" name="brave_search_api_key" value="{{ settings.brave_search_api_key }}" placeholder="BSA..." class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Serper.dev API Key</label>
+        <input type="password" name="serper_api_key" value="{{ settings.serper_api_key }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Outscraper API Key</label>
+        <input type="password" name="outscraper_api_key" value="{{ settings.outscraper_api_key }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Google CSE API Key</label>
+        <input type="password" name="google_cse_api_key" value="{{ settings.google_cse_api_key }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Google CSE ID (cx)</label>
+        <input type="text" name="google_cse_cx" value="{{ settings.google_cse_cx }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Global Brevo API Key</label>
+        <input type="password" name="brevo_api_key" value="{{ settings.brevo_api_key }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Brevo Webhook Secret</label>
+        <input type="password" name="brevo_webhook_secret" value="{{ settings.brevo_webhook_secret }}" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 pt-3 border-t border-slate-200">
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">IMAP Poll (m)</label>
+        <input type="number" name="imap_poll_minutes" value="{{ settings.imap_poll_minutes }}" min="1" class="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Radar Poll (m)</label>
+        <input type="number" name="job_radar_poll_minutes" value="{{ settings.job_radar_poll_minutes }}" min="5" class="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Min Score</label>
+        <input type="number" name="job_radar_min_score" value="{{ settings.job_radar_min_score }}" min="1" max="10" class="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">Max Post Age (h)</label>
+        <input type="number" name="job_radar_max_age_hours" value="{{ settings.job_radar_max_age_hours }}" min="1" max="24" class="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-slate-700 font-medium mb-1">A/B Min Sends</label>
+        <input type="number" name="ab_optimizer_min_sends" value="{{ settings.ab_optimizer_min_sends }}" min="10" class="w-full px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <label class="flex items-center gap-2 text-slate-700 font-medium cursor-pointer">
+        <input type="checkbox" name="skip_generic_prefixes" value="1" {{ 'checked' if settings.skip_generic_prefixes == 'true' }} />
+        <span>Tag generic emails (info@, support@) as Risky</span>
+      </label>
+      <span class="text-[11px] text-slate-400">Webhook URL: <code>https://your-domain/webhooks/brevo</code></span>
+    </div>
+
+    <div>
+      <label class="block text-slate-700 font-medium mb-1">Job Radar Feed URLs (one per line)</label>
+      <textarea name="job_radar_feeds" rows="4" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-slate-800 font-mono text-[11px]">{{ settings.job_radar_feeds }}</textarea>
+    </div>
+  </div>
+
+  <div>
+    <button type="submit" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-sm transition">
+      Save All Settings
+    </button>
+  </div>
+</form>
+
+<!-- Email Senders Pool -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm text-xs">
+    <h2 class="text-base font-bold text-slate-900 mb-3">Add Email Sender</h2>
+    <form method="POST" action="{{ url_for('settings.add_sender') }}" class="space-y-3">
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-slate-700 mb-1">From Name</label>
+          <input type="text" name="name" required placeholder="Mahmood Ali" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-slate-700 mb-1">From Email</label>
+          <input type="email" name="email" required placeholder="you@domain.com" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label class="block text-slate-700 mb-1">Provider</label>
+          <select name="provider" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900">
+            <option value="brevo">Brevo API</option>
+            <option value="smtp">Custom SMTP</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-slate-700 mb-1">Daily Limit</label>
+          <input type="number" name="daily_limit" value="300" min="1" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-slate-700 mb-1">Brevo API Key (optional override)</label>
+        <input type="password" name="brevo_api_key" placeholder="Leave blank for global key" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-300 text-slate-900" />
+      </div>
+
+      <details class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+        <summary class="cursor-pointer font-semibold text-slate-700">SMTP &amp; IMAP Reply Setup (Optional)</summary>
+        <div class="space-y-2.5 mt-3">
+          <div class="grid grid-cols-3 gap-2">
+            <input type="text" name="smtp_host" placeholder="smtp.gmail.com" class="col-span-2 px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-900" />
+            <input type="number" name="smtp_port" value="587" class="px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-900" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="text" name="smtp_username" placeholder="SMTP Username" class="px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-900" />
+            <input type="password" name="smtp_password" placeholder="SMTP Password" class="px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-900" />
+          </div>
+          <div class="flex gap-4 text-slate-700">
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="smtp_use_tls" value="1" checked /><span>STARTTLS</span></label>
+            <label class="flex items-center gap-1.5"><input type="checkbox" name="smtp_use_ssl" value="1" /><span>SSL</span></label>
+          </div>
+          <div class="border-t border-slate-200 pt-2">
+            <div class="font-semibold text-slate-700 mb-1.5">IMAP Inbox (For Reply Alerts)</div>
+            <div class="grid grid-cols-3 gap-2">
+              <input type="text" name="imap_host" placeholder="imap.gmail.com" class="col-span-2 px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-900" />
+              <input type="number" name="imap_port" value="993" class="px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-900" />
+            </div>
+            <div class="grid grid-cols-2 gap-2 mt-2">
+              <input type="text" name="imap_username" placeholder="IMAP Email" class="px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-900" />
+              <input type="password" name="imap_password" placeholder="App Password" class="px-2.5 py-2 rounded-lg bg-white border border-slate-300 text-slate-900" />
+            </div>
+            <label class="flex items-center gap-1.5 mt-2 text-slate-700">
+              <input type="checkbox" name="imap_use_ssl" value="1" checked /><span>IMAP SSL</span>
+            </label>
+          </div>
+        </div>
+      </details>
+
+      <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-sm">
+        Add Sender Account
+      </button>
+    </form>
+  </div>
+
+  <div class="lg:col-span-2 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm" id="senders-section">
+    <h2 class="text-base font-bold text-slate-900 mb-3">Connected Email Senders</h2>
+    {% if senders %}
+      <div class="space-y-3 text-xs">
+        {% for s in senders %}
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-bold text-slate-900 text-sm">{{ s.name }}</span>
+                  <span class="font-mono text-indigo-700">{{ s.email }}</span>
+                  <span class="px-2 py-0.5 rounded uppercase text-[10px] font-semibold bg-white border border-slate-200 text-slate-700">{{ s.provider }}</span>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-semibold {{ 'bg-emerald-50 text-emerald-700 border border-emerald-200' if s.is_active else 'bg-slate-200 text-slate-600' }}">
+                    {{ 'Active' if s.is_active else 'Paused' }}
+                  </span>
+                </div>
+                <div class="text-slate-500 mt-1">
+                  Sent today: <strong class="text-slate-900">{{ s.effective_sent_today() }} / {{ s.daily_limit }}</strong>
+                  {% if s.imap_host %} • IMAP: <span class="text-emerald-700 font-semibold">{{ s.imap_host }}</span>{% else %} • <span class="text-amber-700 font-semibold">IMAP not set (replies cannot be read)</span>{% endif %}
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <form method="POST" action="{{ url_for('settings.test_sender', sender_id=s.id) }}">
+                  <button class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-semibold">Test</button>
+                </form>
+                <form method="POST" action="{{ url_for('settings.toggle_sender', sender_id=s.id) }}">
+                  <button class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-medium">{{ 'Pause' if s.is_active else 'Enable' }}</button>
+                </form>
+                <form method="POST" action="{{ url_for('settings.delete_sender', sender_id=s.id) }}">
+                  <button class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-medium">Delete</button>
+                </form>
+              </div>
+            </div>
+
+            <details class="border border-slate-200 rounded-xl p-3 bg-white">
+              <summary class="cursor-pointer font-semibold text-indigo-700">
+                Edit / Connect Gmail SMTP &amp; IMAP App Password
+              </summary>
+              <form method="POST" action="{{ url_for('settings.update_sender', sender_id=s.id) }}" class="mt-3 space-y-2.5" id="sender-edit-{{ s.id }}">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                  <span class="text-[11px] text-slate-500">Tip: Generate a 16-char Google App Password to enable both Gmail Primary Inbox delivery and 5-minute reply alerts.</span>
+                  <button type="button" onclick="fillGmailDefaults({{ s.id }}, '{{ s.email }}')" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 font-semibold">
+                    1-Click Fill Gmail Settings
+                  </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-slate-600 mb-1">From Name</label>
+                    <input type="text" name="name" value="{{ s.name }}" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900" />
+                  </div>
+                  <div>
+                    <label class="block text-slate-600 mb-1">Sending Provider</label>
+                    <select name="provider" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900">
+                      <option value="brevo" {{ 'selected' if s.provider == 'brevo' }}>Brevo API</option>
+                      <option value="smtp" {{ 'selected' if s.provider == 'smtp' }}>Custom SMTP (Gmail / Domain)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-slate-600 mb-1">Daily Limit</label>
+                    <input type="number" name="daily_limit" value="{{ s.daily_limit }}" min="1" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div class="space-y-2">
+                    <div class="font-semibold text-slate-700">SMTP Sending</div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                      <input type="text" name="smtp_host" value="{{ s.smtp_host or '' }}" placeholder="smtp.gmail.com" class="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900" />
+                      <input type="number" name="smtp_port" value="{{ s.smtp_port or 587 }}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <input type="text" name="smtp_username" value="{{ s.smtp_username or s.email }}" placeholder="SMTP Email" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900" />
+                      <input type="password" name="smtp_password" placeholder="App Password (leave blank to keep)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900" />
+                    </div>
+                    <div class="flex gap-3 text-slate-600">
+                      <label class="flex items-center gap-1"><input type="checkbox" name="smtp_use_tls" value="1" {{ 'checked' if s.smtp_use_tls }} /><span>STARTTLS</span></label>
+                      <label class="flex items-center gap-1"><input type="checkbox" name="smtp_use_ssl" value="1" {{ 'checked' if s.smtp_use_ssl }} /><span>SSL</span></label>
+                    </div>
+                  </div>
+                  <div class="space-y-2">
+                    <div class="font-semibold text-slate-700">IMAP Reply Reader</div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                      <input type="text" name="imap_host" value="{{ s.imap_host or '' }}" placeholder="imap.gmail.com" class="col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900" />
+                      <input type="number" name="imap_port" value="{{ s.imap_port or 993 }}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900" />
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <input type="text" name="imap_username" value="{{ s.imap_username or s.email }}" placeholder="IMAP Email" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900" />
+                      <input type="password" name="imap_password" placeholder="App Password (leave blank to keep)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-slate-900" />
+                    </div>
+                    <label class="flex items-center gap-1 text-slate-600">
+                      <input type="checkbox" name="imap_use_ssl" value="1" {{ 'checked' if s.imap_use_ssl }} /><span>IMAP SSL</span>
+                    </label>
+                  </div>
+                </div>
+                <div class="pt-1 flex justify-end">
+                  <button type="submit" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold">
+                    Save Sender Settings
+                  </button>
+                </div>
+              </form>
+            </details>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-xs text-slate-500 py-6 text-center">No senders configured yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+  function fillGmailDefaults(senderId, email) {
+    var form = document.getElementById('sender-edit-' + senderId);
+    if (!form) return;
+    form.querySelector('select[name="provider"]').value = 'smtp';
+    form.querySelector('input[name="smtp_host"]').value = 'smtp.gmail.com';
+    form.querySelector('input[name="smtp_port"]').value = '587';
+    form.querySelector('input[name="smtp_username"]').value = email;
+    form.querySelector('input[name="smtp_use_tls"]').checked = true;
+    form.querySelector('input[name="smtp_use_ssl"]').checked = false;
+    form.querySelector('input[name="imap_host"]').value = 'imap.gmail.com';
+    form.querySelector('input[name="imap_port"]').value = '993';
+    form.querySelector('input[name="imap_username"]').value = email;
+    form.querySelector('input[name="imap_use_ssl"]').checked = true;
+    form.querySelector('input[name="daily_limit"]').value = '80';
+  }
+  function showSettingsTab(tabName) {
+    document.querySelectorAll('.settings-tab-panel').forEach(function(panel) {
+      panel.classList.toggle('hidden', panel.getAttribute('data-tab-panel') !== tabName);
+    });
+    document.querySelectorAll('.settings-tab-btn').forEach(function(btn) {
+      var active = btn.getAttribute('data-tab-btn') === tabName;
+      btn.className = active
+        ? 'settings-tab-btn px-4 py-2 rounded-xl text-xs font-semibold transition bg-indigo-600 text-white shadow-sm'
+        : 'settings-tab-btn px-4 py-2 rounded-xl text-xs font-semibold transition bg-white text-slate-600 border border-slate-200 hover:bg-slate-100';
+    });
+  }
+</script>
+{% endblock %}

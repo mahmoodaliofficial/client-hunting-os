@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — AI Client-Hunting OS</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex items-center justify-center p-4">
+  <div class="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-8 shadow-lg">
+    <div class="flex items-center gap-3 mb-6">
+      <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center font-bold text-white shadow-sm">
+        OS
+      </div>
+      <div>
+        <h1 class="text-xl font-bold text-slate-900">AI Client-Hunting OS</h1>
+        <p class="text-xs text-slate-500">Scraper + Outreach Engine + Live Job Radar</p>
+      </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2 mb-4">
+          {% for cat, msg in messages %}
+            <div class="px-3 py-2 rounded-lg text-sm border {{ 'bg-rose-50 border-rose-200 text-rose-800' if cat == 'error' else 'bg-slate-50 border-slate-200 text-slate-700' }}">
+              {{ msg }}
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="POST" action="{{ url_for('dashboard.login') }}" class="space-y-4">
+      <input type="hidden" name="next" value="{{ next_url or '' }}" />
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Admin Username</label>
+        <input type="text" name="username" required autofocus
+               class="w-full px-3.5 py-2.5 rounded-lg bg-white border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+               placeholder="admin" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Admin Password</label>
+        <input type="password" name="password" required
+               class="w-full px-3.5 py-2.5 rounded-lg bg-white border border-slate-300 text-slate-900 placeholder-slate-400 focus:outline-none focus:border-indigo-500"
+               placeholder="••••••••" />
+      </div>
+      <button type="submit"
+              class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition">
+        Sign In
+      </button>
+    </form>
+  </div>
+</body>
+</html>

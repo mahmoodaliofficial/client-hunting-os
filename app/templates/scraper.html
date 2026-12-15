@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Lead Scraper — Client-Hunting OS{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Google Maps Scraper &amp; Enrichment</h1>
+    <p class="text-sm text-slate-500">Scrape local/B2B businesses, import CSV/Excel lists, extract website context, and verify MX records.</p>
+  </div>
+  <form method="POST" action="{{ url_for('scraper.enrich_all') }}">
+    <button class="px-4 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition">
+      Enrich &amp; Verify All ({{ pending_enrich }} pending / {{ unverified_email }} unverified)
+    </button>
+  </form>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+  <!-- Google Maps Scraper Launcher -->
+  <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-6">
+    <h2 class="text-lg font-semibold text-slate-900 mb-1">Google Maps Lead Scraper</h2>
+    <p class="text-xs text-slate-500 mb-4">Low-RAM headless Chromium (with optional Serper / Outscraper fallback). Auto-deduplicates by domain and name.</p>
+    <form method="POST" action="{{ url_for('scraper.launch_google_maps') }}" class="space-y-4">
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Niche / Keyword</label>
+        <input type="text" name="niche" required placeholder="e.g. Digital Marketing Agency, Roofing Contractor"
+               class="w-full px-3.5 py-2.5 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900 focus:outline-none focus:border-indigo-500" />
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Location</label>
+          <input type="text" name="location" required placeholder="e.g. Austin, TX"
+                 class="w-full px-3.5 py-2.5 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900 focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Max Results (1–200)</label>
+          <input type="number" name="max_results" value="30" min="1" max="200"
+                 class="w-full px-3.5 py-2.5 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900 focus:outline-none focus:border-indigo-500" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Scraper Engine</label>
+        <select name="scraper_mode" class="w-full px-3.5 py-2.5 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-sm text-slate-900">
+          <option value="playwright" {{ 'selected' if default_mode == 'playwright' }}>Playwright Headless Chromium (Free)</option>
+          <option value="auto" {{ 'selected' if default_mode == 'auto' }}>Auto (Playwright -> Serper/Outscraper Fallback)</option>
+          <option value="serper" {{ 'selected' if default_mode == 'serper' }}>Serper.dev Maps API</option>
+          <option value="outscraper" {{ 'selected' if default_mode == 'outscraper' }}>Outscraper Maps API</option>
+        </select>
+      </div>
+      <button type="submit" class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition">
+        Launch Scrape Job
+      </button>
+    </form>
+  </div>
+
+  <!-- CSV / Excel Bulk Import -->
+  <div class="bg-white border border-slate-200 shadow-sm rounded-xl p-6">
+    <h2 class="text-lg font-semibold text-slate-900 mb-1">CSV / Excel Bulk Import</h2>
+    <p class="text-xs text-slate-500 mb-4">Upload external lead lists (.csv or .xlsx) with interactive column mapping &amp; automatic deduplication.</p>
+
+    {% if not upload_preview %}
+      <form method="POST" action="{{ url_for('scraper.upload_preview') }}" enctype="multipart/form-data" class="space-y-4">
+        <div class="border-2 border-dashed border-slate-300 rounded-xl p-6 text-center bg-slate-50">
+          <input type="file" name="lead_file" accept=".csv,.xlsx,.xlsm" required
+                 class="block w-full text-sm text-slate-700 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500" />
+          <p class="text-xs text-slate-500 mt-2">Max 16 MB. Supports UTF-8/Latin-1 CSV and Excel .xlsx.</p>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 font-semibold text-sm transition">
+          Upload &amp; Map Columns
+        </button>
+      </form>
+    {% else %}
+      <form method="POST" action="{{ url_for('scraper.upload_confirm') }}" class="space-y-4">
+        <input type="hidden" name="temp_filename" value="{{ upload_preview.temp_filename }}" />
+        <div class="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg px-3 py-2">
+          File <strong>{{ upload_preview.original_name }}</strong> — {{ upload_preview.total_rows }} row(s) detected. Map columns below:
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-64 overflow-y-auto pr-1">
+          {% for fkey, flabel in standard_fields %}
+            <div>
+              <label class="block text-[11px] text-slate-500 mb-1">{{ flabel }}</label>
+              <select name="map_{{ fkey }}" class="w-full px-2.5 py-1.5 rounded bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-xs text-slate-900">
+                <option value="">-- Skip --</option>
+                {% for h in upload_preview.headers %}
+                  <option value="{{ h }}" {{ 'selected' if upload_preview.suggested_mapping.get(fkey) == h }}>{{ h }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <input type="text" name="default_niche" placeholder="Default Niche (optional)"
+                 class="px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-xs text-slate-900" />
+          <input type="text" name="default_location" placeholder="Default Location (optional)"
+                 class="px-3 py-2 rounded-lg bg-white border border-slate-300 focus:outline-none focus:border-indigo-500 text-xs text-slate-900" />
+        </div>
+        <div class="flex gap-2">
+          <button type="submit" class="flex-1 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm">
+            Confirm &amp; Import Leads
+          </button>
+          <a href="{{ url_for('scraper.index') }}" class="px-4 py-2.5 rounded-lg bg-slate-100 text-slate-700 text-sm">Cancel</a>
+        </div>
+      </form>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Live Scrape Jobs Table -->
+<div class="bg-white border border-slate-200 shadow-sm rounded-xl p-5"
+     hx-get="{{ url_for('scraper.jobs_partial') }}"
+     hx-trigger="every 4s"
+     hx-swap="innerHTML">
+  {% include "partials/scrape_jobs_table.html" %}
+</div>
+{% endblock %}
