@@ -28,11 +28,20 @@ def _short_company_name(name: str | None) -> str:
 
 
 def _strip_urls_for_deliverability(text: str) -> str:
-    cleaned = re.sub(r"https?://\S+|www\.\S+", "", text or "")
+    raw = text or ""
+    had_url = bool(re.search(r"https?://\S+|www\.\S+", raw, flags=re.I))
+    cleaned = re.sub(r"https?://\S+|www\.\S+", "", raw)
+    if had_url:
+        cleaned = re.sub(
+            r"(?im)^[^\n]*(?:here|below|example|work|portfolio|demo|link|sample|build|site|check(?:\s+out)?)\s*:\s*$",
+            "",
+            cleaned,
+        )
     cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
     cleaned = re.sub(r"\s+([.,!?])", r"\1", cleaned)
     lines = [ln.rstrip() for ln in cleaned.splitlines()]
-    return "\n".join(lines).strip()
+    out = "\n".join(lines).strip()
+    return re.sub(r"\n{3,}", "\n\n", out)
 
 
 def _format_tech_audit_signals(lead: Lead) -> str:

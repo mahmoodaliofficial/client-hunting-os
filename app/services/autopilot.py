@@ -165,41 +165,26 @@ def _record_used_target(niche: str, location: str) -> None:
 
 
 _GLOBAL_SMALL_BIZ_NICHES = [
-    "Plumbing Company",
-    "Roofing Contractor",
-    "Dental Clinic",
-    "Auto Repair Shop",
-    "Shopify Brand",
-    "Landscaping Company",
-    "HVAC Contractor",
-    "Cleaning Service",
-    "Hair Salon",
-    "Marketing Agency",
-    "Physiotherapy Clinic",
-    "Local Restaurant",
-    "Veterinary Clinic",
-    "Interior Design Studio",
-    "Web Design Studio",
-    "Fitness Studio",
-    "Moving Company",
-    "Catering Service",
-    "Electrical Contractor",
+    "Digital Marketing Agency",
     "SaaS Startup",
-    "Pet Grooming",
-    "Chiropractor",
-    "Construction Contractor",
-    "Car Detailing",
+    "Web Design Studio",
+    "Shopify Brand",
+    "Software Development Company",
     "Ecommerce Store",
-    "Bakery",
-    "Boutique Hotel",
+    "AI Automation Agency",
+    "Marketing Agency",
+    "Recruitment Agency",
+    "B2B Consulting Firm",
+    "IT Services Company",
+    "Logistics Software Company",
+    "Real Estate Brokerage",
     "Accounting Practice",
-    "Real Estate Agency",
+    "Dental Clinic",
     "Solar Installer",
+    "Plumbing Company",
+    "HVAC Contractor",
+    "Roofing Contractor",
     "Law Office",
-    "Optometry Clinic",
-    "Pest Control",
-    "Locksmith Service",
-    "Flooring Contractor",
 ]
 
 _GLOBAL_CITIES = [
@@ -289,19 +274,19 @@ def expand_autopilot_targets_if_needed(force: bool = False) -> dict:
         offer = get_setting("user_offer", "")
         avoid_sample = [f"{n} | {l}" for n, l in targets[-40:]]
         system_prompt = (
-            "You generate profitable global cold-email lead-scraping targets focused on small "
-            "and local businesses that need a modern business website, online booking, or a custom software project. "
+            "You generate high-converting global B2B lead-scraping targets focused on digital agencies, "
+            "SaaS startups, ecommerce brands, and service firms that buy white-label engineering, AI automation, or web builds. "
             "Output strictly valid JSON: {\"targets\": [\"Niche | City, Country\", ...]} "
             "with 20 unique worldwide entries across diverse timezones (North America, UK, Europe, UAE, Australia, New Zealand, Asia)."
         )
         user_prompt = f"""
 CONSULTANT SKILLS: {skills}
 OFFER: {offer}
-TOP-REPLYING INDUSTRIES SO FAR: {', '.join(top_industries) if top_industries else 'Plumbing, Dental Clinics, Auto Repair, Roofing, Local Service Businesses'}
+TOP-REPLYING INDUSTRIES SO FAR: {', '.join(top_industries) if top_industries else 'Digital Marketing Agencies, SaaS Startups, Shopify Brands, Software Companies'}
 ALREADY USED OR QUEUED (DO NOT REPEAT ANY):
 {chr(10).join(avoid_sample)}
 
-TASK: Generate exactly 20 brand-new unique "Niche | City, Country" targets for small/local businesses worldwide likely to need a new website, website redesign, booking system, or custom software project.
+TASK: Generate exactly 20 brand-new unique "Niche | City, Country" targets focused on B2B agencies, SaaS/software teams, ecommerce brands, and high-LTV service firms likely to hire for engineering, automation, or web upgrades.
 """
         try:
             res = LLMService.generate_json(system_prompt, user_prompt, temperature=0.7)
@@ -632,7 +617,8 @@ def run_autopilot_cycle(app=None) -> dict:
             results_per_scrape = max(
                 5, get_int_setting("autopilot_results_per_scrape", 40)
             )
-            small_biz_filter = or_(Lead.review_count.is_(None), Lead.review_count <= 300)
+            max_reviews = max(50, get_int_setting("autopilot_max_review_count", 300))
+            small_biz_filter = or_(Lead.review_count.is_(None), Lead.review_count <= max_reviews)
 
             queued_before = EmailLog.query.filter_by(
                 campaign_id=campaign.id, step_number=1, status="queued"

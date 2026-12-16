@@ -2955,6 +2955,87 @@ class ClientHuntingOSTestCase(unittest.TestCase):
                 self.assertIn("white-label", body3.lower())
                 self.assertNotIn("http", body3.lower())
 
+    @patch("app.services.campaign_engine.send_with_sender")
+    def test_compliance_block_dangling_url_cleanup_and_step1_priority(self, mock_send):
+        from datetime import timedelta
+        from app.models import utc_now
+        from app.services.email_verifier import is_non_client_email
+        from app.services.personalization import _strip_urls_for_deliverability
+        from app.services.campaign_engine import process_campaign_sending_tick
+
+        blocked, reason = is_non_client_email("askcompliance@sas.com")
+        self.assertTrue(blocked)
+        self.assertEqual(reason, "non_replyable_prefix")
+
+        cleaned = _strip_urls_for_deliverability(
+            "Hi team,\n\nYou can also check a recent client build here: https://example.com\n\nWorth a quick look?"
+        )
+        self.assertNotIn("https://", cleaned)
+        self.assertNotIn("build here:", cleaned.lower())
+        self.assertIn("Worth a quick look?", cleaned)
+
+        mock_send.return_value = (True, "<prio@test>", None, False)
+        with self.app.app_context():
+            sender = SenderAccount(
+                name="Primary Sender",
+                email="sender@agency.test",
+                provider="brevo",
+                brevo_api_key="xkeysib-test",
+                daily_limit=50,
+                is_active=True,
+            )
+            camp = Campaign(
+                name="Priority Order Camp",
+                status="active",
+                auto_approve=True,
+                use_lead_timezone=False,
+                send_window_start="00:00",
+                send_window_end="23:59",
+                send_days="0,1,2,3,4,5,6",
+            )
+            l_old = Lead(
+                business_name="Old Step3 Lead",
+                email="old3@agency.test",
+                verification_status="valid",
+                status="in_campaign",
+            )
+            l_fresh = Lead(
+                business_name="Fresh Step1 Lead",
+                email="fresh1@agency.test",
+                verification_status="valid",
+                status="in_campaign",
+            )
+            db.session.add_all([sender, camp, l_old, l_fresh])
+            db.session.commit()
+
+            now = utc_now()
+            log_step3 = EmailLog(
+                campaign_id=camp.id,
+                lead_id=l_old.id,
+                step_number=3,
+                subject="Re: old",
+                body="Closing loop.",
+                draft_status="not_needed",
+                status="queued",
+                scheduled_for=now - timedelta(days=2),
+            )
+            log_step1 = EmailLog(
+                campaign_id=camp.id,
+                lead_id=l_fresh.id,
+                step_number=1,
+                subject="fresh dev capacity",
+                body="Hi Fresh team,\n\nQuick note.",
+                draft_status="approved",
+                status="queued",
+                scheduled_for=now - timedelta(minutes=5),
+            )
+            db.session.add_all([log_step3, log_step1])
+            db.session.commit()
+
+            tick = process_campaign_sending_tick()
+            self.assertEqual(tick["sent"], 1)
+            self.assertEqual(mock_send.call_args.kwargs["to_email"], "fresh1@agency.test")
+
 
 if __name__ == "__main__":
     unittest.main()

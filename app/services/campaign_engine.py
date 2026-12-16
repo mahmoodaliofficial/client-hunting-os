@@ -3,6 +3,8 @@ import random
 import threading
 from datetime import timedelta
 
+from sqlalchemy import case
+
 from app.models import (
     Campaign,
     EmailLog,
@@ -468,7 +470,11 @@ def process_campaign_sending_tick(now_override=None) -> dict:
                         (EmailLog.scheduled_for.is_(None))
                         | (EmailLog.scheduled_for <= now),
                     )
-                    .order_by(EmailLog.scheduled_for.asc(), EmailLog.id.asc())
+                    .order_by(
+                        case((EmailLog.step_number == 3, 1), else_=0),
+                        EmailLog.scheduled_for.asc(),
+                        EmailLog.id.asc(),
+                    )
                     .limit(150)
                     .all()
                 )
@@ -514,7 +520,11 @@ def process_campaign_sending_tick(now_override=None) -> dict:
                         (EmailLog.scheduled_for.is_(None))
                         | (EmailLog.scheduled_for <= now),
                     )
-                    .order_by(EmailLog.scheduled_for.asc(), EmailLog.id.asc())
+                    .order_by(
+                        case((EmailLog.step_number == 3, 1), else_=0),
+                        EmailLog.scheduled_for.asc(),
+                        EmailLog.id.asc(),
+                    )
                     .first()
                 )
             if not due_log:

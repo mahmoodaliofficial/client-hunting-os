@@ -52,6 +52,9 @@ NON_CLIENT_LOCAL_SUBSTRINGS = (
     "mailer-daemon",
     "gdpr",
     "privacy",
+    "compliance",
+    "dpo",
+    "unsubscribe",
 )
 
 DIGIT_CONCAT_ROLE_RE = re.compile(
