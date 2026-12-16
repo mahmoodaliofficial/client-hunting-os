@@ -3036,6 +3036,40 @@ class ClientHuntingOSTestCase(unittest.TestCase):
             self.assertEqual(tick["sent"], 1)
             self.assertEqual(mock_send.call_args.kwargs["to_email"], "fresh1@agency.test")
 
+    @patch("app.services.llm_service.httpx.Client")
+    def test_gemini_429_rotates_to_working_model_and_skips_thought_parts(self, mock_http):
+        from app.services.llm_service import LLMService
+
+        rate_limited = MagicMock()
+        rate_limited.status_code = 429
+        rate_limited.text = "Quota exceeded"
+
+        ok_resp = MagicMock()
+        ok_resp.status_code = 200
+        ok_resp.json.return_value = {
+            "candidates": [
+                {
+                    "content": {
+                        "parts": [
+                            {"text": "Internal reasoning...", "thought": True},
+                            {"text": '{"relevance_score": 9}'},
+                        ]
+                    }
+                }
+            ]
+        }
+        mock_http.return_value.__enter__.return_value.post.side_effect = [
+            rate_limited,
+            ok_resp,
+        ]
+        with self.app.app_context():
+            set_setting("llm_provider", "gemini")
+            set_setting("gemini_api_key", "fake-key")
+            set_setting("gemini_model", "gemini-3.5-flash-lite")
+            res = LLMService.generate_json("sys", "usr")
+            self.assertEqual(res["relevance_score"], 9)
+            self.assertEqual(mock_http.return_value.__enter__.return_value.post.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

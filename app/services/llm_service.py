@@ -72,7 +72,7 @@ class LLMService:
             f"{model}:generateContent?key={api_key}"
         )
         try:
-            with httpx.Client(timeout=20.0) as client:
+            with httpx.Client(timeout=15.0) as client:
                 resp = client.post(url, json=payload)
         except httpx.HTTPError as exc:
             raise LLMError(f"Gemini request failed ({model}): {exc}") from exc
@@ -106,27 +106,42 @@ class LLMService:
                 "responseMimeType": "application/json",
             },
         }
-        fallback_model = "gemini-3.5-flash-lite"
+        model_chain: list[str] = []
+        for cand_model in (
+            model,
+            "gemini-3.5-flash-lite",
+            "gemini-3-flash-preview",
+            "gemini-3.1-flash-lite-preview",
+            "gemini-flash-lite-latest",
+            "gemma-4-26b-a4b-it",
+        ):
+            if cand_model and cand_model not in model_chain:
+                model_chain.append(cand_model)
+
         status_code = 0
         data: dict = {}
         err_text = ""
+        last_exc: LLMError | None = None
 
-        try:
-            status_code, data, err_text = LLMService._post_gemini_once(
-                api_key, model, payload
-            )
-            if status_code in (404, 429, 503) and model != fallback_model:
+        for idx, cand_model in enumerate(model_chain):
+            try:
                 status_code, data, err_text = LLMService._post_gemini_once(
-                    api_key, fallback_model, payload
+                    api_key, cand_model, payload
                 )
-        except LLMError:
-            if model != fallback_model:
-                status_code, data, err_text = LLMService._post_gemini_once(
-                    api_key, fallback_model, payload
-                )
-            else:
+                last_exc = None
+            except LLMError as exc:
+                last_exc = exc
+                if idx < len(model_chain) - 1:
+                    continue
                 raise
 
+            if status_code < 400:
+                break
+            if status_code not in (404, 429, 500, 502, 503):
+                break
+
+        if last_exc is not None and not data:
+            raise last_exc
         if status_code >= 400:
             raise LLMError(f"Gemini API HTTP {status_code}: {err_text}")
 
@@ -134,7 +149,8 @@ class LLMService:
         if not candidates:
             raise LLMError("Gemini returned no candidates.")
         parts = candidates[0].get("content", {}).get("parts") or []
-        raw_text = "".join(p.get("text", "") for p in parts)
+        answer_parts = [p.get("text", "") for p in parts if not p.get("thought")]
+        raw_text = "".join(answer_parts or [p.get("text", "") for p in parts])
         return _extract_json_object(raw_text)
 
     @staticmethod
