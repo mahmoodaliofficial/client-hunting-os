@@ -448,8 +448,9 @@ def send_ai_reply(
     orig_subj = (reply_log.subject or "Following up").strip()
     subject = orig_subj if orig_subj.lower().startswith("re:") else f"Re: {orig_subj}"
     thread_id = reply_log.message_id or None
+    reply_bcc = (get_setting("reply_bcc_email") or "").strip() or None
 
-    ok, _msg_id, err, _ = send_with_sender(
+    send_kwargs = dict(
         sender=sender,
         to_email=reply_log.from_email,
         to_name=reply_log.lead.display_contact_name if reply_log.lead else "",
@@ -459,6 +460,9 @@ def send_ai_reply(
         in_reply_to=thread_id,
         references=thread_id,
     )
+    if reply_bcc:
+        send_kwargs["bcc"] = reply_bcc
+    ok, _msg_id, err, _ = send_with_sender(**send_kwargs)
     if not ok:
         log_activity(
             "reply",

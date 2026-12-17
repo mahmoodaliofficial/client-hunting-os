@@ -111,6 +111,7 @@ DEFAULTS: dict[str, str] = {
     "job_radar_skip_github_auto_apply": "false",
     "booking_link": "",
     "auto_send_booking_reply": "false",
+    "reply_bcc_email": "",
     "autopilot_auto_expand_targets": "true",
     "autopilot_used_targets": "",
     "lead_local_window_start": "09:00",

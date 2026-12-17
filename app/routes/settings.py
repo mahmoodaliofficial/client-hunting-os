@@ -62,6 +62,7 @@ SETTING_KEYS = [
     "autopilot_results_per_scrape",
     "job_radar_auto_apply_min_score",
     "booking_link",
+    "reply_bcc_email",
     "lead_local_window_start",
     "lead_local_window_end",
     "lead_local_send_days",

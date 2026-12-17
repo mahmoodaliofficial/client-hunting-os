@@ -3070,6 +3070,83 @@ class ClientHuntingOSTestCase(unittest.TestCase):
             self.assertEqual(res["relevance_score"], 9)
             self.assertEqual(mock_http.return_value.__enter__.return_value.post.call_count, 2)
 
+    @patch("app.services.imap_monitor.handle_detected_reply")
+    @patch("app.services.imap_monitor.imaplib.IMAP4_SSL")
+    @patch("app.services.email_sender.httpx.Client")
+    def test_reply_bcc_copy_and_imap_own_sender_loop_guard(
+        self, mock_brevo_http, mock_imap_ssl, mock_handle_reply
+    ):
+        from app.models import ReplyLog
+        from app.services.imap_monitor import poll_imap_account
+        from app.services.reply_brain import send_ai_reply
+
+        brevo_ok = MagicMock()
+        brevo_ok.status_code = 201
+        brevo_ok.text = '{"messageId":"<bcc-reply-1@pillora.life>"}'
+        brevo_ok.json.return_value = {"messageId": "<bcc-reply-1@pillora.life>"}
+        mock_brevo_http.return_value.__enter__.return_value.post.return_value = brevo_ok
+
+        imap_conn = MagicMock()
+        imap_conn.search.return_value = ("OK", [b"1"])
+        raw_bcc_msg = (
+            b"From: Mahmood Ali <mahmood@pillora.life>\r\n"
+            b"To: client@example.com\r\n"
+            b"Subject: Re: quick note\r\n"
+            b"Message-ID: <bcc-reply-1@pillora.life>\r\n\r\n"
+            b"Copy of my own sent reply."
+        )
+        imap_conn.fetch.return_value = ("OK", [(b"1 (RFC822 {100})", raw_bcc_msg)])
+        mock_imap_ssl.return_value = imap_conn
+
+        with self.app.app_context():
+            set_setting("reply_bcc_email", "ma9930470@gmail.com")
+            s1 = SenderAccount(
+                name="Gmail Monitor",
+                email="monitor@gmail.com",
+                provider="smtp",
+                imap_host="imap.gmail.com",
+                imap_port=993,
+                imap_password="app-password",
+                daily_limit=0,
+                is_active=True,
+            )
+            s2 = SenderAccount(
+                name="Mahmood Ali",
+                email="mahmood@pillora.life",
+                provider="brevo",
+                brevo_api_key="xkeysib-test",
+                daily_limit=150,
+                is_active=True,
+            )
+            lead = Lead(
+                business_name="Client Co",
+                email="client@example.com",
+                status="replied",
+            )
+            db.session.add_all([s1, s2, lead])
+            db.session.commit()
+
+            rep = ReplyLog(
+                lead_id=lead.id,
+                sender_account_id=s2.id,
+                from_email="client@example.com",
+                subject="Re: quick note",
+                snippet="ok send it",
+                message_id="<in-msg-1@example.com>",
+                ai_intent="Interested",
+                ai_reply_draft="Hi there, attached is the concept.\n\nBest,\nMahmood",
+            )
+            db.session.add(rep)
+            db.session.commit()
+
+            ok, _msg = send_ai_reply(rep, mode="ai_draft")
+            self.assertTrue(ok)
+            posted_json = mock_brevo_http.return_value.__enter__.return_value.post.call_args.kwargs["json"]
+            self.assertEqual(posted_json.get("bcc"), [{"email": "ma9930470@gmail.com"}])
+
+            poll_imap_account(s1)
+            mock_handle_reply.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -38,6 +38,7 @@ def send_email_via_brevo(
     in_reply_to: str | None = None,
     references: str | None = None,
     message_id: str | None = None,
+    bcc: str | None = None,
 ) -> tuple[bool, str, str | None, bool]:
     """
     Send via Brevo Transactional Email API v3.
@@ -60,6 +61,12 @@ def send_email_via_brevo(
         "textContent": body,
         "headers": headers,
     }
+    clean_bcc = (bcc or "").strip()
+    if clean_bcc and clean_bcc.lower() not in {
+        (to_email or "").strip().lower(),
+        (sender.email or "").strip().lower(),
+    }:
+        payload["bcc"] = [{"email": clean_bcc}]
     if not plain_text_mode:
         payload["htmlContent"] = _body_to_simple_html(body)
 
@@ -96,6 +103,7 @@ def send_email_via_smtp(
     in_reply_to: str | None = None,
     references: str | None = None,
     message_id: str | None = None,
+    bcc: str | None = None,
 ) -> tuple[bool, str, str | None, bool]:
     """
     Send via Custom SMTP with STARTTLS or SSL.
@@ -108,6 +116,12 @@ def send_email_via_smtp(
     msg = EmailMessage()
     msg["From"] = formataddr((sender.name or "", sender.email))
     msg["To"] = formataddr((to_name or "", to_email)) if to_name else to_email
+    clean_bcc = (bcc or "").strip()
+    if clean_bcc and clean_bcc.lower() not in {
+        (to_email or "").strip().lower(),
+        (sender.email or "").strip().lower(),
+    }:
+        msg["Bcc"] = clean_bcc
     msg["Subject"] = subject
     msg["Date"] = formatdate(localtime=False)
     msg["Message-ID"] = msg_id
@@ -158,6 +172,7 @@ def send_with_sender(
     in_reply_to: str | None = None,
     references: str | None = None,
     message_id: str | None = None,
+    bcc: str | None = None,
 ) -> tuple[bool, str, str | None, bool]:
     if (sender.provider or "smtp").lower() == "brevo":
         return send_email_via_brevo(
@@ -170,6 +185,7 @@ def send_with_sender(
             in_reply_to=in_reply_to,
             references=references,
             message_id=message_id,
+            bcc=bcc,
         )
     return send_email_via_smtp(
         sender=sender,
@@ -181,6 +197,7 @@ def send_with_sender(
         in_reply_to=in_reply_to,
         references=references,
         message_id=message_id,
+        bcc=bcc,
     )
 
 

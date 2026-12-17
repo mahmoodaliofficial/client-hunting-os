@@ -419,6 +419,9 @@ def poll_imap_account(sender: SenderAccount) -> dict:
         return {"replies": 0, "bounces": 0, "skipped": True}
 
     imap_user = (sender.imap_username or sender.email or "").strip()
+    own_sender_emails = {
+        s.email.strip().lower() for s in SenderAccount.query.all() if s.email
+    }
     since_dt = (sender.last_imap_check_at or utc_now()) - timedelta(days=2)
     since_str = since_dt.strftime("%d-%b-%Y")
 
@@ -454,7 +457,11 @@ def poll_imap_account(sender: SenderAccount) -> dict:
                 msg = email.message_from_bytes(raw_bytes, policy=email_policy)
                 _, from_addr = parseaddr(str(msg.get("From") or ""))
                 from_addr = from_addr.strip().lower()
-                if not from_addr or from_addr == sender.email.lower():
+                if (
+                    not from_addr
+                    or from_addr == sender.email.lower()
+                    or from_addr in own_sender_emails
+                ):
                     continue
 
                 subject = str(msg.get("Subject") or "")
