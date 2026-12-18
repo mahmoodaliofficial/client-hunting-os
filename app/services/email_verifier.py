@@ -53,6 +53,9 @@ NON_CLIENT_LOCAL_SUBSTRINGS = (
     "gdpr",
     "privacy",
     "compliance",
+    "consentwithdrawal",
+    "data.protection",
+    "dataprotection",
     "dpo",
     "unsubscribe",
 )

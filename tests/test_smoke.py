@@ -2966,6 +2966,10 @@ class ClientHuntingOSTestCase(unittest.TestCase):
         blocked, reason = is_non_client_email("askcompliance@sas.com")
         self.assertTrue(blocked)
         self.assertEqual(reason, "non_replyable_prefix")
+        for addr in ("consentwithdrawal@intive.com", "data.protection@mvpfactory.co"):
+            b2, r2 = is_non_client_email(addr)
+            self.assertTrue(b2, f"Expected blocked: {addr}")
+            self.assertEqual(r2, "non_replyable_prefix")
 
         cleaned = _strip_urls_for_deliverability(
             "Hi team,\n\nYou can also check a recent client build here: https://example.com\n\nWorth a quick look?"
