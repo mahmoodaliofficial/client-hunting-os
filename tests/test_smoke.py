@@ -3171,6 +3171,70 @@ class ClientHuntingOSTestCase(unittest.TestCase):
             poll_imap_account(s1)
             mock_handle_reply.assert_not_called()
 
+    def test_whatsapp_cloud_api_and_webhook(self):
+        from app.services.whatsapp_cloud import normalize_wa_number, send_whatsapp_template
+
+        with self.app.app_context():
+            self.assertEqual(normalize_wa_number("0300-1234567"), "923001234567")
+            self.assertEqual(normalize_wa_number("+92 324 0800999"), "923240800999")
+            self.assertEqual(normalize_wa_number("12345"), "")
+
+            set_setting("wa_cloud_webhook_verify_token", "my-verify-secret")
+            set_setting("wa_cloud_phone_number_id", "1234567890")
+            set_setting("wa_cloud_access_token", "test-meta-token")
+            set_setting("wa_cloud_enabled", "true")
+
+            bad_resp = self.client.get(
+                "/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=CHAL123"
+            )
+            self.assertEqual(bad_resp.status_code, 403)
+
+            ok_resp = self.client.get(
+                "/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=my-verify-secret&hub.challenge=CHAL123"
+            )
+            self.assertEqual(ok_resp.status_code, 200)
+            self.assertEqual(ok_resp.get_data(as_text=True), "CHAL123")
+
+            post_resp = self.client.post(
+                "/webhooks/whatsapp",
+                json={
+                    "entry": [
+                        {
+                            "changes": [
+                                {
+                                    "value": {
+                                        "contacts": [{"wa_id": "923240800999", "profile": {"name": "Ali"}}],
+                                        "messages": [
+                                            {"from": "923240800999", "type": "text", "text": {"body": "Haan demo bhej dein"}}
+                                        ],
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                },
+            )
+            self.assertEqual(post_resp.status_code, 200)
+            self.assertEqual(post_resp.get_json()["processed"], 1)
+
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            mock_resp.content = b'{"messages":[{"id":"wamid.TEST123"}]}'
+            mock_resp.json.return_value = {"messages": [{"id": "wamid.TEST123"}]}
+            with patch("app.services.whatsapp_cloud.httpx.Client") as mock_client:
+                mock_client.return_value.__enter__.return_value.post.return_value = mock_resp
+                ok, msg_id = send_whatsapp_template(
+                    "0324-0800999",
+                    template_name="pk_intro_permission",
+                    language_code="en",
+                    body_params=["Art of Aesthetics", "15.7s"],
+                )
+            self.assertTrue(ok)
+            self.assertEqual(msg_id, "wamid.TEST123")
+            posted = mock_client.return_value.__enter__.return_value.post.call_args.kwargs["json"]
+            self.assertEqual(posted["to"], "923240800999")
+            self.assertEqual(posted["type"], "template")
+
 
 if __name__ == "__main__":
     unittest.main()

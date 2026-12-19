@@ -21,6 +21,7 @@ from app.services.telegram_service import (
     send_telegram_message,
     send_whatsapp_message,
 )
+from app.services.whatsapp_cloud import send_whatsapp_template
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/settings")
 
@@ -48,6 +49,12 @@ SETTING_KEYS = [
     "telegram_chat_id",
     "whatsapp_phone",
     "whatsapp_api_key",
+    "wa_cloud_phone_number_id",
+    "wa_cloud_access_token",
+    "wa_cloud_template_name",
+    "wa_cloud_template_lang",
+    "wa_cloud_webhook_verify_token",
+    "wa_cloud_daily_limit",
     "ntfy_topic",
     "daily_report_hour",
     "imap_poll_minutes",
@@ -117,6 +124,10 @@ def save():
     set_setting(
         "auto_send_booking_reply",
         "true" if request.form.get("auto_send_booking_reply") == "1" else "false",
+    )
+    set_setting(
+        "wa_cloud_enabled",
+        "true" if request.form.get("wa_cloud_enabled") == "1" else "false",
     )
     set_setting(
         "autopilot_auto_expand_targets",
@@ -341,4 +352,26 @@ def run_ab_optimizer_now():
         )
     else:
         flash("A/B Optimizer ran: need more sent/replied volume to declare a winner.", "info")
+    return redirect(url_for("settings.index"))
+
+
+@settings_bp.route("/test-wa-cloud", methods=["POST"])
+@login_required
+def test_wa_cloud():
+    test_phone = (request.form.get("test_wa_phone") or get_setting("whatsapp_phone") or "").strip()
+    if not test_phone:
+        flash("Enter a destination phone number (e.g. 923XXXXXXXXX) for the WhatsApp test.", "error")
+        return redirect(url_for("settings.index"))
+    tpl = (request.form.get("test_wa_template") or "hello_world").strip()
+    lang = "en_US" if tpl == "hello_world" else (get_setting("wa_cloud_template_lang") or "en")
+    ok, msg = send_whatsapp_template(
+        to_phone=test_phone,
+        template_name=tpl,
+        language_code=lang,
+        bypass_enabled_flag=True,
+    )
+    if ok:
+        flash(f"WhatsApp Cloud API test sent! Message ID: {msg}", "success")
+    else:
+        flash(f"WhatsApp Cloud API test failed: {msg}", "error")
     return redirect(url_for("settings.index"))

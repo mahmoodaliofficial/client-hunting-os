@@ -228,6 +228,45 @@
         <input type="text" name="default_timezone" value="{{ settings.default_timezone }}" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900" />
       </div>
     </div>
+
+    <div class="pt-5 border-t border-slate-200 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Official Meta WhatsApp Business Cloud API</h3>
+          <p class="text-[11px] text-slate-500">Zero-ban approved template outreach + incoming reply webhook (<code>/webhooks/whatsapp</code>).</p>
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl cursor-pointer">
+          <input type="checkbox" name="wa_cloud_enabled" value="1" {{ 'checked' if settings.wa_cloud_enabled == 'true' }} class="rounded border-slate-300 text-emerald-600" />
+          Enable Cloud API Sending
+        </label>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div>
+          <label class="block text-slate-700 font-medium mb-1">Phone Number ID</label>
+          <input type="text" name="wa_cloud_phone_number_id" value="{{ settings.wa_cloud_phone_number_id }}" placeholder="From Meta API Setup" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-slate-700 font-medium mb-1">Permanent Access Token</label>
+          <input type="password" name="wa_cloud_access_token" value="{{ settings.wa_cloud_access_token }}" placeholder="EAAG..." class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-slate-700 font-medium mb-1">Webhook Verify Token</label>
+          <input type="text" name="wa_cloud_webhook_verify_token" value="{{ settings.wa_cloud_webhook_verify_token }}" placeholder="Any secret string" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-slate-700 font-medium mb-1">Approved Template Name</label>
+          <input type="text" name="wa_cloud_template_name" value="{{ settings.wa_cloud_template_name }}" placeholder="pk_intro_permission" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-slate-700 font-medium mb-1">Template Language Code</label>
+          <input type="text" name="wa_cloud_template_lang" value="{{ settings.wa_cloud_template_lang }}" placeholder="en or en_US" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-slate-700 font-medium mb-1">Daily Safety Limit (msgs/day)</label>
+          <input type="number" name="wa_cloud_daily_limit" value="{{ settings.wa_cloud_daily_limit }}" min="1" max="100" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-slate-900" />
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- TAB 4: API Keys & Advanced -->
