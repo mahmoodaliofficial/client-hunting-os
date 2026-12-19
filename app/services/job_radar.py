@@ -1251,9 +1251,13 @@ _SOCIAL_COMMENT_CUT_RE = re.compile(
     flags=re.I,
 )
 _SOCIAL_PITCH_SNIPPET_RE = re.compile(
+    r"(?:^\s*(?:int(?:e)?rested|cfbr|dm sent|check dm)\b|"
     r"\b(?:websites? for clients|i(?:'m| am) an individual (?:web |wordpress |app |software )?(?:designer|developer)|"
     r"i(?:'m| am) a freelance\b|i(?:'d| would) be interested in\b|happy to connect,|"
-    r"years? of experience building (?:responsive|websites?|apps?)|we offer custom website|hire me)\b",
+    r"years? of (?:production )?experience|we offer custom website|hire me|"
+    r"available to join immediately|immediately available|open to opportunities|"
+    r"my resume|my cv|attached resume|please find my (?:resume|cv|portfolio)|"
+    r"i(?:'m| am) applying for|i have \d+\+? years of experience)\b)",
     flags=re.I,
 )
 

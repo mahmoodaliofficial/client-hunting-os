@@ -449,6 +449,7 @@ INSTRUCTIONS:
 2. "reasoning": 1 concise sentence explaining why this buyer fits or should be skipped.
 3. "subject_line": If relevance_score >= 5, write a sharp 4-8 word subject naming their exact deliverable (zero emojis/exclamation marks).
 4. "ai_draft": If relevance_score >= 5, write a high-converting pitch STRICTLY UNDER 90 WORDS in plain text:
+   - Greeting: Start with "Hi there," unless the recipient's first name is unmistakably confirmed as the post author (NEVER guess a name or copy a third-party name from the title/comments).
    - Line 1: Hook referencing the exact problem/build from their post (no 'I hope you are well', no mentioning an automated scraper/agent).
    - Line 2: Concrete 1-2 sentence technical plan showing exactly how you will build/solve it fast using Python/FastAPI/Next.js/AI/web tools.
    - Line 3: Concise credibility note + direct CTA ("Happy to share relevant examples or a quick 2-min plan — available today."), signed off by {sender_name}. Keep the email link-free: NEVER include direct links or URLs to personal projects or live project demos in the draft.

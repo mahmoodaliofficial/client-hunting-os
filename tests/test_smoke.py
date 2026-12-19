@@ -2966,10 +2966,30 @@ class ClientHuntingOSTestCase(unittest.TestCase):
         blocked, reason = is_non_client_email("askcompliance@sas.com")
         self.assertTrue(blocked)
         self.assertEqual(reason, "non_replyable_prefix")
-        for addr in ("consentwithdrawal@intive.com", "data.protection@mvpfactory.co"):
+        for addr in (
+            "consentwithdrawal@intive.com",
+            "data.protection@mvpfactory.co",
+            "20info@airelite.com.au",
+            "20admin@millerwatts.com.au",
+            "20customer.support@scrubscleaning.co.uk",
+            "nfo@drchoisclinicdxb.com",
+            "infor@whatthefitgym.com",
+        ):
             b2, r2 = is_non_client_email(addr)
             self.assertTrue(b2, f"Expected blocked: {addr}")
             self.assertEqual(r2, "non_replyable_prefix")
+
+        # Ensure LinkedIn commenter/applicant emails are never extracted as hiring buyer email
+        from app.services.job_radar import extract_post_email
+        self.assertEqual(
+            extract_post_email(
+                "Need an AI Engineer (Claude-Native) | Srinivas Bommena | 87 comments",
+                "intrested Hi, I'm Yaswanth Rahul, AI & Automation Developer based in Hyderabad. Available to join immediately. mail: applicant@gmail.com",
+                source="LinkedIn (Tavily)",
+                url="https://www.linkedin.com/posts/srinivas-ai-1234",
+            ),
+            "",
+        )
 
         cleaned = _strip_urls_for_deliverability(
             "Hi team,\n\nYou can also check a recent client build here: https://example.com\n\nWorth a quick look?"

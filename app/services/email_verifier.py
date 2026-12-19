@@ -41,6 +41,8 @@ HARD_INVALID_PREFIXES = {
     "unsubscribe",
     "hostmaster",
     "daemon",
+    "nfo",
+    "infor",
 }
 
 NON_CLIENT_LOCAL_SUBSTRINGS = (
@@ -61,7 +63,7 @@ NON_CLIENT_LOCAL_SUBSTRINGS = (
 )
 
 DIGIT_CONCAT_ROLE_RE = re.compile(
-    r"^\d{3,}(?:info|contact|support|sales|hello|admin|office|enquiries|enquiry|service|help|team|hr|billing)$"
+    r"^(?:20|\d{3,})(?:info|contact|support|sales|hello|admin|office|enquiries|enquiry|customer\.?support|customerservice|service|help|team|hr|billing)$"
 )
 
 FREE_WEBMAIL_DOMAINS = {
