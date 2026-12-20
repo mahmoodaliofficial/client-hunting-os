@@ -249,6 +249,7 @@ def build_whatsapp_queue_items(include_history: bool = False) -> dict:
         "sialkot", "faisalabad", "multan", "peshawar", "gujranwala", "hyderabad", "quetta",
     )
 
+    max_reviews = max(50, get_int_setting("autopilot_max_review_count", 800))
     rows = (
         Lead.query.filter(Lead.phone.isnot(None), Lead.phone != "")
         .order_by(Lead.id.desc())
@@ -269,7 +270,7 @@ def build_whatsapp_queue_items(include_history: bool = False) -> dict:
         phone_raw = (lead.phone or "").strip()
         if not (any(c in loc_l for c in pk_cities) or phone_raw.startswith("+92") or phone_raw.startswith("923") or phone_raw.startswith("03")):
             continue
-        if lead.review_count is not None and lead.review_count > 250:
+        if lead.review_count is not None and lead.review_count > max_reviews:
             continue
         digits = normalize_wa_number(phone_raw)
         if not digits:
@@ -484,7 +485,8 @@ def run_pk_starter_pipeline(app=None, force_scrape: bool = False) -> dict:
             enriched = e_res.get("enriched", 0)
             campaign, _ = _resolve_autopilot_campaign()
             if campaign:
-                starter_filter = or_(Lead.review_count.is_(None), Lead.review_count <= 250)
+                max_rev = max(50, get_int_setting("autopilot_max_review_count", 800))
+                starter_filter = or_(Lead.review_count.is_(None), Lead.review_count <= max_rev)
                 enrolled, _, _ = _enroll_and_draft_top_leads(campaign, starter_filter, batch_limit=20)
 
         sync_after = sync_pk_whatsapp_queue(send_ntfy=True)
