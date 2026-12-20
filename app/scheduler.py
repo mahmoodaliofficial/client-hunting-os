@@ -98,6 +98,17 @@ def job_daily_telegram_report() -> None:
             logger.exception("Scheduled daily Telegram report failed: %s", exc)
 
 
+def job_pk_whatsapp_sync() -> None:
+    if _flask_app is None:
+        return
+    from app.services.whatsapp_cloud import run_pk_starter_pipeline
+
+    try:
+        run_pk_starter_pipeline(_flask_app)
+    except Exception as exc:
+        logger.exception("Scheduled PK starter WhatsApp sync failed: %s", exc)
+
+
 def register_scheduled_jobs(app) -> None:
     if _scheduler is None:
         return
@@ -142,6 +153,16 @@ def register_scheduled_jobs(app) -> None:
         trigger=IntervalTrigger(minutes=15),
         id="autopilot_pipeline",
         name="Autonomous Cold Email Autopilot",
+        replace_existing=True,
+        coalesce=True,
+        max_instances=1,
+        misfire_grace_time=600,
+    )
+    _scheduler.add_job(
+        func=job_pk_whatsapp_sync,
+        trigger=IntervalTrigger(minutes=30),
+        id="pk_whatsapp_sync",
+        name="PK Starter Maps & WhatsApp Queue Sync",
         replace_existing=True,
         coalesce=True,
         max_instances=1,

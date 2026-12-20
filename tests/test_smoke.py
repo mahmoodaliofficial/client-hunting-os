@@ -3236,18 +3236,67 @@ class ClientHuntingOSTestCase(unittest.TestCase):
             self.assertEqual(posted["type"], "template")
 
     def test_mobile_whatsapp_queue_route(self):
+        from datetime import timedelta
+        from app.models import Campaign, EmailLog, utc_now
+        from app.services.whatsapp_cloud import sync_pk_whatsapp_queue
+
         with self.app.app_context():
+            set_setting("ntfy_topic", "test-wa-topic")
+            camp = Campaign(name="PK Starter Campaign", status="active")
+            db.session.add(camp)
+            db.session.flush()
+            # 1. Phone-only starter business -> immediate WA queue + ntfy
             l1 = Lead(
                 business_name="Art of Aesthetics",
                 niche="aesthetic clinic",
                 location="DHA Lahore, Pakistan",
                 phone="+923240800999",
                 website="https://myaoa.co/",
+                review_count=45,
                 tech_audit='{"load_time_ms": 15704, "is_slow": true}',
                 status="new",
             )
-            db.session.add(l1)
+            # 2. Emailed starter business with NO reply > 48h -> escalates to WA queue
+            l2 = Lead(
+                business_name="Lahore Starter Dental",
+                niche="dental clinic",
+                location="Lahore, Pakistan",
+                phone="+923001112233",
+                email="hello@starterdental.pk",
+                verification_status="valid",
+                review_count=30,
+                status="completed",
+            )
+            # 3. Emailed recently (<48h) -> stays in waiting_email, NOT in WA queue yet
+            l3 = Lead(
+                business_name="Fresh Emailed Clinic",
+                niche="dental clinic",
+                location="Lahore, Pakistan",
+                phone="+923009998877",
+                email="hi@freshemailed.pk",
+                verification_status="valid",
+                review_count=20,
+                status="in_campaign",
+            )
+            db.session.add_all([l1, l2, l3])
+            db.session.flush()
+            db.session.add_all([
+                EmailLog(campaign_id=camp.id, lead_id=l2.id, step_number=1, status="sent", sent_at=utc_now() - timedelta(hours=72)),
+                EmailLog(campaign_id=camp.id, lead_id=l3.id, step_number=1, status="sent", sent_at=utc_now() - timedelta(hours=5)),
+            ])
             db.session.commit()
+            l1_id, l2_id = l1.id, l2.id
+
+            with patch("app.services.telegram_service.send_ntfy_message", return_value=(True, "ok")) as mock_ntfy:
+                sync_res = sync_pk_whatsapp_queue(send_ntfy=True)
+                self.assertEqual(sync_res["ready"], 2)
+                self.assertEqual(sync_res["waiting_email"], 1)
+                self.assertEqual(sync_res["newly_notified"], 2)
+                mock_ntfy.assert_called_once()
+                # Second sync must NOT resend duplicate ntfy alert
+                sync_res2 = sync_pk_whatsapp_queue(send_ntfy=True)
+                self.assertEqual(sync_res2["newly_notified"], 0)
+                self.assertEqual(mock_ntfy.call_count, 1)
 
         unauth = self.client.get("/leads/whatsapp-queue")
         self.assertEqual(unauth.status_code, 302)
@@ -3257,7 +3306,22 @@ class ClientHuntingOSTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         html_body = resp.get_data(as_text=True)
         self.assertIn("Art of Aesthetics", html_body)
-        self.assertIn("923240800999", html_body)
+        self.assertIn("Lahore Starter Dental", html_body)
+        self.assertNotIn("Fresh Emailed Clinic", html_body)
+
+        # Clicking Send on WhatsApp permanently hides it from the pending queue
+        act = self.client.post(f"/leads/{l1_id}/wa-action", json={"action": "sent"})
+        self.assertEqual(act.status_code, 200)
+        self.assertTrue(act.get_json()["ok"])
+
+        with self.app.app_context():
+            from app.services.whatsapp_cloud import build_whatsapp_queue_items
+            q_after = build_whatsapp_queue_items(include_history=True)
+            pending_ids = [x["id"] for x in q_after["pending"]]
+            history_ids = [x["id"] for x in q_after["history"]]
+            self.assertNotIn(l1_id, pending_ids)
+            self.assertIn(l1_id, history_ids)
+            self.assertIn(l2_id, pending_ids)
 
 
 if __name__ == "__main__":

@@ -1,13 +1,14 @@
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, current_app, flash, jsonify, redirect, render_template, request, url_for
 
 from app.auth import login_required
-from app.models import Campaign, Lead, SuppressionList, db
+from app.models import Campaign, Lead, SuppressionList, db, utc_now
+from app.services.activity_service import log_activity
 from app.services.campaign_engine import enroll_leads
 from app.services.email_verifier import verify_and_update_lead
 from app.services.imap_monitor import add_to_suppression, cancel_pending_sequence
 from app.services.utils import normalize_domain, normalize_url
 from app.services.website_enricher import enrich_lead
-from app.services.whatsapp_cloud import build_whatsapp_queue_items
+from app.services.whatsapp_cloud import build_whatsapp_queue_items, run_pk_starter_pipeline
 
 leads_bp = Blueprint("leads", __name__, url_prefix="/leads")
 
@@ -84,13 +85,45 @@ def index():
 @leads_bp.route("/whatsapp-queue")
 @login_required
 def whatsapp_queue():
-    items = build_whatsapp_queue_items()
+    data = build_whatsapp_queue_items(include_history=True)
     return render_template(
         "whatsapp_queue.html",
-        items=items,
-        total_count=len(items),
-        mobile_count=sum(1 for x in items if x["is_mobile"]),
+        items=data["pending"],
+        history_items=data["history"],
+        waiting_email_count=data["waiting_email_count"],
+        total_count=data["total_count"],
+        mobile_count=data["mobile_count"],
     )
+
+
+@leads_bp.route("/<int:lead_id>/wa-action", methods=["POST"])
+@login_required
+def whatsapp_action(lead_id: int):
+    lead = db.session.get(Lead, lead_id)
+    if not lead:
+        return jsonify({"ok": False, "error": "Lead not found"}), 404
+    payload = request.get_json(silent=True) or {}
+    action = (payload.get("action") or request.form.get("action") or "").strip().lower()
+    if action not in ("sent", "replied", "skipped", "queued"):
+        return jsonify({"ok": False, "error": "Invalid action"}), 400
+    lead.wa_status = action
+    if action in ("sent", "replied"):
+        lead.wa_sent_at = utc_now()
+    db.session.commit()
+    log_activity("whatsapp", f"Marked PK lead '{lead.business_name}' WhatsApp status: {action}.", "info")
+    return jsonify({"ok": True, "id": lead.id, "wa_status": action})
+
+
+@leads_bp.route("/whatsapp-queue/scan", methods=["POST"])
+@login_required
+def whatsapp_queue_scan():
+    res = run_pk_starter_pipeline(current_app._get_current_object(), force_scrape=True)
+    flash(
+        f"PK Starter Maps scan ({res.get('target', 'PK')}): +{res.get('new_leads', 0)} scraped, "
+        f"{res.get('enrolled_email', 0)} enrolled for email first, {res.get('newly_notified', 0)} added to WhatsApp Queue.",
+        "success",
+    )
+    return redirect(url_for("leads.whatsapp_queue"))
 
 
 @leads_bp.route("/bulk-enroll", methods=["POST"])

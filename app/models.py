@@ -129,6 +129,11 @@ class Lead(db.Model):
     # Lifecycle status: new | in_campaign | replied | bounced | unsubscribed | completed
     status = db.Column(db.String(30), nullable=False, default="new", index=True)
 
+    # WhatsApp fallback outreach tracking
+    wa_status = db.Column(db.String(30), nullable=True, index=True)  # queued | sent | replied | skipped
+    wa_sent_at = db.Column(db.DateTime, nullable=True)
+    wa_notified_at = db.Column(db.DateTime, nullable=True)
+
     created_at = db.Column(db.DateTime, nullable=False, default=utc_now)
     updated_at = db.Column(
         db.DateTime, nullable=False, default=utc_now, onupdate=utc_now

@@ -353,53 +353,8 @@ TASK: Generate exactly 20 brand-new unique "Niche | City, Country" targets focus
     }
 
 
-def _scrape_next_target(
-    results_per_scrape: int, prefer_open_tz: bool = False
-) -> dict:
-    targets = _parse_autopilot_targets(get_setting("autopilot_targets"))
-    if not targets:
-        return {"scraped": 0, "new_leads": 0, "target": "", "error": "no_targets"}
-
-    cursor = max(0, get_int_setting("autopilot_target_cursor", 0))
-    used_keys = _get_used_target_keys()
-    def _find_open_tz_idx(target_list: list[tuple[str, str]]) -> int | None:
-        local_start = get_setting("lead_local_window_start", "09:00")
-        local_end = get_setting("lead_local_window_end", "16:00")
-        local_days = get_setting("lead_local_send_days", "0,1,2,3,4")
-        for offset in range(len(target_list)):
-            cand_idx = (cursor + offset) % len(target_list)
-            cand_niche, cand_loc = target_list[cand_idx]
-            if _normalize_target_key(cand_niche, cand_loc) in used_keys:
-                continue
-            cand_tz = detect_timezone_from_location(cand_loc, "")
-            if cand_tz and is_within_send_window(
-                cand_tz, local_start, local_end, local_days
-            ):
-                return cand_idx
-        return None
-
-    idx: int | None = None
-    if prefer_open_tz:
-        idx = _find_open_tz_idx(targets)
-        if idx is None and get_bool_setting("autopilot_auto_expand_targets", True):
-            if expand_autopilot_targets_if_needed(force=True).get("added", 0) > 0:
-                targets = _parse_autopilot_targets(get_setting("autopilot_targets"))
-                idx = _find_open_tz_idx(targets)
-
-    if idx is None:
-        idx = cursor % len(targets)
-        for offset in range(len(targets)):
-            cand_idx = (cursor + offset) % len(targets)
-            if _normalize_target_key(*targets[cand_idx]) not in used_keys:
-                idx = cand_idx
-                break
-
-    niche, location = targets[idx]
-    next_cursor = (idx + 1) % len(targets)
-    set_setting("autopilot_target_cursor", str(next_cursor))
-    _record_used_target(niche, location)
-    db.session.commit()
-
+def _execute_maps_scrape(niche: str, location: str, results_per_scrape: int) -> dict:
+    """Scrape Google Maps via Serper or Playwright fallback and persist deduplicated leads."""
     serper_key = (get_setting("serper_api_key") or "").strip()
     use_serper = bool(serper_key and is_serper_quota_available())
     scraper_mode = "serper" if use_serper else "playwright"
@@ -475,6 +430,56 @@ def _scrape_next_target(
             "target": f"{niche} | {location}",
             "error": str(exc)[:200],
         }
+
+
+def _scrape_next_target(
+    results_per_scrape: int, prefer_open_tz: bool = False
+) -> dict:
+    targets = _parse_autopilot_targets(get_setting("autopilot_targets"))
+    if not targets:
+        return {"scraped": 0, "new_leads": 0, "target": "", "error": "no_targets"}
+
+    cursor = max(0, get_int_setting("autopilot_target_cursor", 0))
+    used_keys = _get_used_target_keys()
+    def _find_open_tz_idx(target_list: list[tuple[str, str]]) -> int | None:
+        local_start = get_setting("lead_local_window_start", "09:00")
+        local_end = get_setting("lead_local_window_end", "16:00")
+        local_days = get_setting("lead_local_send_days", "0,1,2,3,4")
+        for offset in range(len(target_list)):
+            cand_idx = (cursor + offset) % len(target_list)
+            cand_niche, cand_loc = target_list[cand_idx]
+            if _normalize_target_key(cand_niche, cand_loc) in used_keys:
+                continue
+            cand_tz = detect_timezone_from_location(cand_loc, "")
+            if cand_tz and is_within_send_window(
+                cand_tz, local_start, local_end, local_days
+            ):
+                return cand_idx
+        return None
+
+    idx: int | None = None
+    if prefer_open_tz:
+        idx = _find_open_tz_idx(targets)
+        if idx is None and get_bool_setting("autopilot_auto_expand_targets", True):
+            if expand_autopilot_targets_if_needed(force=True).get("added", 0) > 0:
+                targets = _parse_autopilot_targets(get_setting("autopilot_targets"))
+                idx = _find_open_tz_idx(targets)
+
+    if idx is None:
+        idx = cursor % len(targets)
+        for offset in range(len(targets)):
+            cand_idx = (cursor + offset) % len(targets)
+            if _normalize_target_key(*targets[cand_idx]) not in used_keys:
+                idx = cand_idx
+                break
+
+    niche, location = targets[idx]
+    next_cursor = (idx + 1) % len(targets)
+    set_setting("autopilot_target_cursor", str(next_cursor))
+    _record_used_target(niche, location)
+    db.session.commit()
+
+    return _execute_maps_scrape(niche, location, results_per_scrape)
 
 
 def _lead_small_biz_priority_score(lead: Lead) -> int:

@@ -29,6 +29,9 @@ def _ensure_schema_migrations() -> None:
         "leads": [
             ("lead_timezone", "VARCHAR(64)"),
             ("tech_audit", "TEXT"),
+            ("wa_status", "VARCHAR(30)"),
+            ("wa_sent_at", "DATETIME"),
+            ("wa_notified_at", "DATETIME"),
         ],
         "campaigns": [
             ("use_lead_timezone", "BOOLEAN NOT NULL DEFAULT 0"),
