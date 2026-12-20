@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% block title %}Mobile WhatsApp Queue — Client-Hunting OS{% endblock %}
+
+{% block content %}
+<div class="max-w-5xl mx-auto space-y-4">
+  <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div>
+      <h1 class="text-lg sm:text-xl font-bold text-slate-900">Mobile WhatsApp Outreach Queue (PK)</h1>
+      <p class="text-xs text-slate-500 mt-0.5">1-tap native WhatsApp App send · Zero-ban link-free Msg #1</p>
+    </div>
+    <div id="cooldownPill" class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+      Ready (5 min safe gap clear)
+    </div>
+  </div>
+
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+    <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+      <div class="text-xl font-extrabold text-slate-900">{{ total_count }}</div>
+      <div class="text-[11px] text-slate-500">Total PK Leads</div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+      <div class="text-xl font-extrabold text-emerald-700">{{ mobile_count }}</div>
+      <div class="text-[11px] text-slate-500">WhatsApp Mobiles (+923)</div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+      <div id="stSent" class="text-xl font-extrabold text-indigo-700">0</div>
+      <div class="text-[11px] text-slate-500">Sent From Device</div>
+    </div>
+    <div class="bg-white border border-slate-200 rounded-xl p-3 shadow-sm">
+      <div id="stReplied" class="text-xl font-extrabold text-amber-700">0</div>
+      <div class="text-[11px] text-slate-500">Replied</div>
+    </div>
+  </div>
+
+  <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-xl px-4 py-2.5 text-xs">
+    <strong>Phone Safe Rule:</strong> Tap <strong>Send on WhatsApp</strong> → native WhatsApp App khulega, bas Send dabao. Reply aane par <strong>Copy Demo Link (Msg #2)</strong> tap karein. Max 12–15 cold msgs/day, 5 min gap.
+  </div>
+
+  <div class="flex flex-wrap gap-1.5" id="filterBar">
+    <button type="button" class="f-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-900 bg-slate-900 text-white" data-f="all">All ({{ total_count }})</button>
+    <button type="button" class="f-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-white text-slate-700" data-f="slow">Slow Sites</button>
+    <button type="button" class="f-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-white text-slate-700" data-f="nosite">No Website</button>
+    <button type="button" class="f-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-white text-slate-700" data-f="clinic">Clinics</button>
+    <button type="button" class="f-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-white text-slate-700" data-f="study">Study Abroad</button>
+    <button type="button" class="f-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-white text-slate-700" data-f="realestate">Real Estate</button>
+    <button type="button" class="f-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-white text-slate-700" data-f="export">Export</button>
+    <button type="button" class="f-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-white text-slate-700" data-f="pending">Pending</button>
+    <button type="button" class="f-btn px-3 py-1.5 rounded-full text-xs font-semibold border border-slate-200 bg-white text-slate-700" data-f="sent">Sent</button>
+  </div>
+
+  <div id="leadList" class="space-y-3"></div>
+</div>
+
+<script>
+  const LEADS = {{ items|tojson }};
+  const DEMO_BASE = "https://mahmoodaliofficial.github.io/pk-client-demos/";
+  const STORE_KEY = "pk_wa_queue_mobile_v1";
+  const COOLDOWN_MS = 5 * 60 * 1000;
+
+  let state = {};
+  try { state = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); } catch { state = {}; }
+  let activeFilter = "all";
+
+  function saveState() {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  }
+
+  function updateCooldown() {
+    const pill = document.getElementById("cooldownPill");
+    const last = state._lastSentAt || 0;
+    const rem = last + COOLDOWN_MS - Date.now();
+    if (rem > 0) {
+      const m = Math.floor(rem / 60000);
+      const s = Math.floor((rem % 60000) / 1000);
+      pill.textContent = `Safe gap: ${m}:${String(s).padStart(2, "0")} left`;
+      pill.className = "inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200";
+    } else {
+      pill.textContent = "Ready (5 min safe gap clear)";
+      pill.className = "inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200";
+    }
+  }
+
+  function demoUrl(lead) {
+    const u = new URL(DEMO_BASE);
+    u.searchParams.set("brand", lead.name);
+    u.searchParams.set("city", lead.city);
+    u.searchParams.set("mode", lead.mode);
+    return u.toString();
+  }
+
+  function render() {
+    document.getElementById("stSent").textContent = LEADS.filter(l => state[l.id] === "sent" || state[l.id] === "replied").length;
+    document.getElementById("stReplied").textContent = LEADS.filter(l => state[l.id] === "replied").length;
+
+    const list = document.getElementById("leadList");
+    list.replaceChildren();
+
+    const filtered = LEADS.filter(l => {
+      const st = state[l.id] || "pending";
+      if (st === "skip") return false;
+      if (activeFilter === "slow") return l.is_slow;
+      if (activeFilter === "nosite") return l.no_site;
+      if (["clinic", "study", "realestate", "export"].includes(activeFilter)) return l.mode === activeFilter;
+      if (activeFilter === "pending") return st === "pending" && l.is_mobile;
+      if (activeFilter === "sent") return st === "sent" || st === "replied";
+      return true;
+    });
+
+    if (!filtered.length) {
+      const empty = document.createElement("div");
+      empty.className = "bg-white border border-slate-200 rounded-xl p-6 text-center text-xs text-slate-500";
+      empty.textContent = "No leads match this filter.";
+      list.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach(l => {
+      const st = state[l.id] || "pending";
+      const card = document.createElement("article");
+      card.className = "bg-white border rounded-2xl p-4 shadow-sm " +
+        (st === "replied" ? "border-emerald-500 ring-1 ring-emerald-400" : (st === "sent" ? "border-slate-200 opacity-75" : "border-slate-200"));
+
+      const top = document.createElement("div");
+      top.className = "flex flex-wrap items-start justify-between gap-2 mb-2";
+
+      const left = document.createElement("div");
+      const h2 = document.createElement("h2");
+      h2.className = "text-sm sm:text-base font-bold text-slate-900";
+      h2.textContent = l.name;
+      const meta = document.createElement("div");
+      meta.className = "text-xs text-slate-500 mt-0.5 break-all";
+      meta.textContent = `${l.city} · ${l.phone}${l.email ? " · " + l.email : ""}`;
+      left.append(h2, meta);
+
+      const badges = document.createElement("div");
+      badges.className = "flex flex-wrap gap-1";
+      const b1 = document.createElement("span");
+      b1.className = "px-2 py-0.5 rounded-full text-[10px] font-bold " +
+        (l.is_slow ? "bg-rose-100 text-rose-800" : (l.no_site ? "bg-amber-100 text-amber-800" : "bg-indigo-50 text-indigo-700"));
+      b1.textContent = l.tag;
+      badges.appendChild(b1);
+
+      const bm = document.createElement("span");
+      bm.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700";
+      bm.textContent = l.mode.toUpperCase();
+      badges.appendChild(bm);
+
+      if (!l.is_mobile) {
+        const bl = document.createElement("span");
+        bl.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600";
+        bl.textContent = "Landline/Check";
+        badges.appendChild(bl);
+      }
+      if (st === "sent" || st === "replied") {
+        const bs = document.createElement("span");
+        bs.className = "px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800";
+        bs.textContent = st === "replied" ? "REPLIED" : "SENT";
+        badges.appendChild(bs);
+      }
+      top.append(left, badges);
+
+      const msg = document.createElement("div");
+      msg.className = "bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-800 whitespace-pre-wrap mb-3";
+      msg.textContent = l.msg1;
+
+      const actions = document.createElement("div");
+      actions.className = "grid grid-cols-1 sm:flex sm:flex-wrap gap-2";
+
+      const waBtn = document.createElement("a");
+      waBtn.className = "inline-flex justify-center items-center px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white";
+      waBtn.target = "_blank";
+      waBtn.rel = "noopener";
+      waBtn.href = `https://wa.me/${l.wa_digits}?text=${encodeURIComponent(l.msg1)}`;
+      waBtn.textContent = st === "pending" ? "Send on WhatsApp" : "Re-open WhatsApp";
+      waBtn.addEventListener("click", () => {
+        if (st === "pending") state[l.id] = "sent";
+        state._lastSentAt = Date.now();
+        saveState();
+        setTimeout(() => { render(); updateCooldown(); }, 150);
+      });
+
+      const copyDemo = document.createElement("button");
+      copyDemo.type = "button";
+      copyDemo.className = "inline-flex justify-center items-center px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200";
+      copyDemo.textContent = "Copy Demo Link (Msg #2)";
+      copyDemo.addEventListener("click", async () => {
+        const text = `Ji yeh raha ${l.name} ka interactive live demo:\n${demoUrl(l)}\n\nMobile par khol kar "Live AI Chat" aur "Owner CRM" dono check kar lein!`;
+        try { await navigator.clipboard.writeText(text); } catch { prompt("Copy reply:", text); }
+        copyDemo.textContent = "Copied Msg #2!";
+        setTimeout(() => (copyDemo.textContent = "Copy Demo Link (Msg #2)"), 1800);
+      });
+
+      const row2 = document.createElement("div");
+      row2.className = "flex gap-2";
+
+      const repBtn = document.createElement("button");
+      repBtn.type = "button";
+      repBtn.className = "flex-1 sm:flex-none px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700";
+      repBtn.textContent = st === "replied" ? "Undo Replied" : "Mark Replied";
+      repBtn.addEventListener("click", () => {
+        state[l.id] = st === "replied" ? "sent" : "replied";
+        saveState(); render();
+      });
+
+      const skipBtn = document.createElement("button");
+      skipBtn.type = "button";
+      skipBtn.className = "px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-500";
+      skipBtn.textContent = "Skip";
+      skipBtn.addEventListener("click", () => {
+        state[l.id] = "skip";
+        saveState(); render();
+      });
+
+      row2.append(repBtn, skipBtn);
+      actions.append(waBtn, copyDemo, row2);
+      card.append(top, msg, actions);
+      list.appendChild(card);
+    });
+  }
+
+  document.querySelectorAll(".f-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeFilter = btn.dataset.f;
+      document.querySelectorAll(".f-btn").forEach(b => {
+        const on = b === btn;
+        b.className = "f-btn px-3 py-1.5 rounded-full text-xs font-semibold border " +
+          (on ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700");
+      });
+      render();
+    });
+  });
+
+  render();
+  updateCooldown();
+  setInterval(updateCooldown, 1000);
+</script>
+{% endblock %}

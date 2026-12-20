@@ -12,7 +12,11 @@
       Blacklisted: {{ counts.suppressed }}
     </p>
   </div>
-  <div class="flex gap-2">
+  <div class="flex flex-wrap gap-2">
+    <a href="{{ url_for('leads.whatsapp_queue') }}"
+       class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">
+      Mobile WhatsApp Queue
+    </a>
     <a href="{{ url_for('leads.index', tab='leads') }}"
        class="px-4 py-2 rounded-lg text-xs font-semibold {{ 'bg-indigo-600 text-white' if tab == 'leads' else 'bg-slate-100 text-slate-700' }}">
       All Leads ({{ counts.total }})

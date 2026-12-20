@@ -3235,6 +3235,30 @@ class ClientHuntingOSTestCase(unittest.TestCase):
             self.assertEqual(posted["to"], "923240800999")
             self.assertEqual(posted["type"], "template")
 
+    def test_mobile_whatsapp_queue_route(self):
+        with self.app.app_context():
+            l1 = Lead(
+                business_name="Art of Aesthetics",
+                niche="aesthetic clinic",
+                location="DHA Lahore, Pakistan",
+                phone="+923240800999",
+                website="https://myaoa.co/",
+                tech_audit='{"load_time_ms": 15704, "is_slow": true}',
+                status="new",
+            )
+            db.session.add(l1)
+            db.session.commit()
+
+        unauth = self.client.get("/leads/whatsapp-queue")
+        self.assertEqual(unauth.status_code, 302)
+
+        self._login()
+        resp = self.client.get("/leads/whatsapp-queue")
+        self.assertEqual(resp.status_code, 200)
+        html_body = resp.get_data(as_text=True)
+        self.assertIn("Art of Aesthetics", html_body)
+        self.assertIn("923240800999", html_body)
+
 
 if __name__ == "__main__":
     unittest.main()

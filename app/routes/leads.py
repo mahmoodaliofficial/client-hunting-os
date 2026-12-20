@@ -7,6 +7,7 @@ from app.services.email_verifier import verify_and_update_lead
 from app.services.imap_monitor import add_to_suppression, cancel_pending_sequence
 from app.services.utils import normalize_domain, normalize_url
 from app.services.website_enricher import enrich_lead
+from app.services.whatsapp_cloud import build_whatsapp_queue_items
 
 leads_bp = Blueprint("leads", __name__, url_prefix="/leads")
 
@@ -77,6 +78,18 @@ def index():
         campaigns=campaigns,
         suppressions=suppressions,
         counts=counts,
+    )
+
+
+@leads_bp.route("/whatsapp-queue")
+@login_required
+def whatsapp_queue():
+    items = build_whatsapp_queue_items()
+    return render_template(
+        "whatsapp_queue.html",
+        items=items,
+        total_count=len(items),
+        mobile_count=sum(1 for x in items if x["is_mobile"]),
     )
 
 
