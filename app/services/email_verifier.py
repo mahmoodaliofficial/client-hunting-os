@@ -553,7 +553,12 @@ def verify_email(
         return "invalid", "invalid_syntax"
 
     local_part, domain = clean.split("@", 1)
-    if len(local_part) > 64 or ".." in clean:
+    if (
+        len(local_part) > 64
+        or ".." in clean
+        or local_part.startswith(("-", "_", "."))
+        or local_part.endswith(("-", "_", "."))
+    ):
         return "invalid", "invalid_syntax"
 
     if check_suppression and is_suppressed(clean):

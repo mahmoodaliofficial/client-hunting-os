@@ -1518,6 +1518,21 @@ def auto_apply_job_radar_lead(
     if job_lead.contact_email != contact_email:
         job_lead.contact_email = contact_email
 
+    already_emailed = (
+        JobRadarLead.query.filter(
+            JobRadarLead.id != job_lead.id,
+            JobRadarLead.auto_applied.is_(True),
+            db.func.lower(JobRadarLead.contact_email) == contact_email.lower(),
+        ).first()
+    )
+    if already_emailed:
+        log_activity(
+            "radar",
+            f"Skipped duplicate Job Radar auto-apply for {contact_email} (already applied on lead #{already_emailed.id}).",
+            "info",
+        )
+        return False, f"Already auto-applied to {contact_email}."
+
     if not force:
         if not get_bool_setting("job_radar_auto_apply_enabled", False):
             return False, "Job Radar auto-apply is disabled."

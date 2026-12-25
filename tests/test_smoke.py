@@ -2980,7 +2980,8 @@ class ClientHuntingOSTestCase(unittest.TestCase):
             self.assertEqual(r2, "non_replyable_prefix")
 
         # Ensure LinkedIn commenter/applicant emails are never extracted as hiring buyer email
-        from app.services.job_radar import extract_post_email
+        from app.services.job_radar import extract_post_email, auto_apply_job_radar_lead
+        from app.services.email_verifier import verify_email
         self.assertEqual(
             extract_post_email(
                 "Need an AI Engineer (Claude-Native) | Srinivas Bommena | 87 comments",
@@ -2990,6 +2991,37 @@ class ClientHuntingOSTestCase(unittest.TestCase):
             ),
             "",
         )
+        v_stat, v_reason = verify_email("-info@brick.work", check_suppression=False)
+        self.assertEqual(v_stat, "invalid")
+        self.assertEqual(v_reason, "invalid_syntax")
+
+        # Ensure Job Radar never auto-applies twice to the same contact_email
+        with self.app.app_context():
+            j1 = JobRadarLead(
+                url_hash="dup-hash-1",
+                source="Freelancer",
+                title="Shopify Speed Optimization",
+                url="https://example.com/job/1",
+                contact_email="owner@dupstore.test",
+                relevance_score=9,
+                auto_applied=True,
+                status="Applied",
+            )
+            j2 = JobRadarLead(
+                url_hash="dup-hash-2",
+                source="Freelancer",
+                title="Shopify Speed Optimization",
+                url="https://example.com/job/2",
+                contact_email="owner@dupstore.test",
+                relevance_score=9,
+                auto_applied=False,
+                status="New",
+            )
+            db.session.add_all([j1, j2])
+            db.session.commit()
+            ok, msg = auto_apply_job_radar_lead(j2, force=True)
+            self.assertFalse(ok)
+            self.assertIn("Already auto-applied", msg)
 
         cleaned = _strip_urls_for_deliverability(
             "Hi team,\n\nYou can also check a recent client build here: https://example.com\n\nWorth a quick look?"
